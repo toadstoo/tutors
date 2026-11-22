@@ -1,0 +1,817 @@
+.page :global(.cabinet-heading) h1 {
+  margin: 19px 0 14px;
+  color: var(--ink);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(44px, 5.2vw, 66px);
+  font-weight: 400;
+  letter-spacing: -2.7px;
+  line-height: 1.08;
+}
+
+.page {
+  padding-bottom: 10px;
+}
+
+.page :global(.cabinet-heading) {
+  display: flex;
+  margin: 20px 0 30px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.page :global(.cabinet-heading) h1 {
+  margin: 9px 0 7px;
+  font-size: 43px;
+  letter-spacing: -1.5px;
+}
+
+.page :global(.cabinet-heading) p {
+  color: #7e897f;
+  font-size: 13px;
+}
+
+.page :global(.cabinet-profile-avatar) {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: #e0d9eb;
+  box-shadow: 0 0 0 1px #e4e8df;
+  color: #646071;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 26px;
+  place-items: center;
+}
+
+.page :global(.cabinet-layout) {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  align-items: start;
+  gap: 27px;
+}
+
+.page :global(.cabinet-nav) {
+  display: flex;
+  padding: 9px;
+  border: 1px solid #e9ebe5;
+  border-radius: 11px;
+  flex-direction: column;
+  gap: 3px;
+  background: #fff;
+}
+
+.page :global(.cabinet-nav) > button {
+  display: flex;
+  min-height: 42px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  color: #778177;
+  cursor: pointer;
+  font-size: 12px;
+  text-align: left;
+}
+
+.page :global(.cabinet-nav) > button:hover, .page :global(.cabinet-nav) > button:global(.is-active) {
+  background: #eef3eb;
+  color: var(--green);
+}
+
+.page :global(.cabinet-nav) > button span {
+  display: grid;
+  min-width: 19px;
+  height: 19px;
+  margin-left: auto;
+  padding-inline: 4px;
+  border-radius: 20px;
+  background: #f0f2ed;
+  color: #708071;
+  font-size: 12px;
+  place-items: center;
+}
+
+.page :global(.cabinet-nav-tip) {
+  margin-top: 16px;
+  padding: 13px 11px 10px;
+  border-top: 1px solid #eef0ea;
+}
+
+.page :global(.cabinet-nav-tip) > span {
+  color: #b39c51;
+  font-size: 20px;
+}
+
+.page :global(.cabinet-nav-tip) p {
+  margin-top: 5px;
+  color: #879187;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1.5;
+}
+
+.page :global(.cabinet-content) {
+  min-width: 0;
+  min-height: 360px;
+  padding: 22px;
+  border: 1px solid #e9ebe5;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.page :global(.cabinet-section-heading) {
+  display: flex;
+  margin-bottom: 18px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+
+.page :global(.cabinet-section-heading) h2 {
+  margin: 0 0 5px;
+  color: var(--ink);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 27px;
+  font-weight: 400;
+}
+
+.page :global(.cabinet-section-heading) p {
+  color: #879087;
+  font-size: 12px;
+}
+
+.page :global(.cabinet-count) {
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: #f1f4ef;
+  color: #708072;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.page :global(.cabinet-stat-strip) {
+  display: grid;
+  margin-bottom: 18px;
+  padding: 13px;
+  border-radius: 9px;
+  grid-template-columns: repeat(3, 1fr);
+  background: #f5f6f1;
+}
+
+.page :global(.cabinet-stat-strip) > div {
+  display: flex;
+  padding-left: 13px;
+  border-right: 1px solid #e3e7df;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.page :global(.cabinet-stat-strip) > div:first-child {
+  padding-left: 3px;
+}
+
+.page :global(.cabinet-stat-strip) > div:last-child {
+  border-right: 0;
+}
+
+.page :global(.cabinet-stat-strip) span {
+  color: #3e5742;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 25px;
+}
+
+.page :global(.cabinet-stat-strip) small {
+  color: #8a9289;
+  font-size: 12px;
+}
+
+.page :global(.tutor-inbox-list) {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.page :global(.student-booking-card), .page :global(.tutor-request-card) {
+  padding: 14px;
+  border: 1px solid #ebede7;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.page :global(.student-booking-top), .page :global(.student-booking-info), .page :global(.student-booking-bottom) {
+  display: flex;
+  align-items: center;
+}
+
+.page :global(.student-booking-top) {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.page :global(.student-request-person) > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.page :global(.student-request-person) strong {
+  color: #3c493f;
+  font-size: 12px;
+}
+
+.page :global(.student-request-person) div > span {
+  overflow: hidden;
+  color: #8a938a;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page :global(.student-booking-info) {
+  margin: 12px 0 10px;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.page :global(.student-booking-info) span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #738075;
+  font-size: 12px;
+}
+
+.page :global(.student-booking-bottom) {
+  min-height: 26px;
+  padding-top: 8px;
+  border-top: 1px solid #f0f1ed;
+  justify-content: space-between;
+  gap: 10px;
+  color: #a0a69e;
+  font-size: 12px;
+}
+
+.page :global(.review-form-actions) {
+  display: flex;
+  margin-top: 12px;
+  align-items: center;
+  gap: 13px;
+}
+
+.page :global(.cabinet-empty) {
+  min-height: 235px;
+}
+
+.page :global(.saved-goal-list) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.page :global(.saved-goal-card) {
+  display: flex;
+  min-height: 60px;
+  padding: 9px 12px;
+  border: 1px solid #e9ece5;
+  border-radius: 8px;
+  align-items: center;
+  gap: 11px;
+}
+
+.page :global(.saved-goal-symbol) {
+  display: grid;
+  width: 35px;
+  height: 35px;
+  border-radius: 10px;
+  background: #edf2e8;
+  color: #718772;
+  font-size: 20px;
+  place-items: center;
+}
+
+.page :global(.saved-goal-card) > span:nth-child(2) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.page :global(.saved-goal-card) strong {
+  color: #48564a;
+  font-size: 12px;
+}
+
+.page :global(.saved-goal-card) small {
+  color: #929a92;
+  font-size: 12px;
+}
+
+.page :global(.saved-goal-card) a {
+  display: grid;
+  color: #7f8c7f;
+  place-items: center;
+}
+
+.page :global(.photo-upload-row) {
+  display: flex;
+  min-height: 48px;
+  margin-bottom: 15px;
+  align-items: center;
+  gap: 11px;
+}
+
+.page :global(.photo-upload-preview) {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.page :global(.photo-upload-control) {
+  position: relative;
+  display: inline-flex;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid #e0e6dd;
+  border-radius: 7px;
+  align-items: center;
+  gap: 6px;
+  background: #fff;
+  color: #647765;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.page :global(.photo-upload-control):hover {
+  border-color: #a7bba7;
+  background: #f5f8f3;
+}
+
+.page :global(.photo-upload-control) input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.page :global(.photo-upload-control) input:focus-visible + svg {
+  outline: 3px solid rgba(75, 135, 101, 0.55);
+  outline-offset: 3px;
+}
+
+.page :global(.tutor-review-list) {
+  display: grid;
+  gap: 9px;
+}
+
+.page :global(.tutor-review-card) {
+  padding: 14px;
+  border: 1px solid #e9ece5;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.page :global(.tutor-review-card) > p {
+  color: #748075;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.page :global(.tutor-cabinet-page) :global(.cabinet-heading) > :global(.button) {
+  flex: 0 0 auto;
+}
+
+.page :global(.student-request-person) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.page :global(.student-request-person) :global(.status-pill) {
+  margin-left: auto;
+}
+
+.page :global(.tutor-slots-list) {
+  display: flex;
+  flex-direction: column;
+}
+
+.page :global(.tutor-slot-row) {
+  display: flex;
+  min-height: 55px;
+  border-bottom: 1px solid #eef0ea;
+  align-items: center;
+  gap: 10px;
+}
+
+.page :global(.tutor-slot-row) strong {
+  flex: 1;
+  color: #59665b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.page :global(.tutor-slot-row) button {
+  display: grid;
+  padding: 5px;
+  border: 0;
+  background: transparent;
+  color: #9aa199;
+  cursor: pointer;
+  place-items: center;
+}
+
+@media (max-width: 800px) {
+  .page :global(.cabinet-layout) { grid-template-columns: 170px minmax(0, 1fr); gap: 14px; }
+  .page :global(.cabinet-content) { padding: 16px; }
+  .page :global(.cabinet-nav) > button { font-size: 12px; gap: 6px; }
+}
+
+@media (max-width: 600px) {
+
+  .page :global(.cabinet-heading) { margin: 14px 0 20px; }
+  .page :global(.cabinet-heading) h1 { font-size: 34px; }
+  .page :global(.cabinet-heading) p { max-width: 320px; font-size: 12px; }
+  .page :global(.cabinet-profile-avatar) { display: none; }
+  .page :global(.cabinet-layout) { display: flex; flex-direction: column; gap: 11px; }
+  .page :global(.cabinet-nav) { width: 100%; padding: 5px; overflow-x: auto; flex-direction: row; }
+  .page :global(.cabinet-nav) > button { min-height: 38px; padding-inline: 9px; flex: 0 0 auto; font-size: 12px; }
+  .page :global(.cabinet-nav) > button span, .page :global(.cabinet-nav-tip) { display: none; }
+  .page :global(.cabinet-content) { width: 100%; padding: 15px 12px; }
+  .page :global(.cabinet-section-heading) { align-items: flex-start; }
+  .page :global(.cabinet-section-heading) h2 { font-size: 25px; }
+  .page :global(.cabinet-section-heading) :global(.button) { min-height: 34px; padding-inline: 9px; font-size: 12px; }
+  .page :global(.cabinet-stat-strip) { padding: 10px 6px; }
+  .page :global(.cabinet-stat-strip) > div { padding-left: 8px; }
+  .page :global(.cabinet-stat-strip) span { font-size: 22px; }
+  .page :global(.cabinet-stat-strip) small { font-size: 12px; }
+  .page :global(.student-booking-card), .page :global(.tutor-request-card) { padding: 11px; }
+  .page :global(.student-booking-info) { gap: 8px; }
+  .page :global(.student-booking-info) span { font-size: 12px; }
+  .page :global(.photo-upload-row) { flex-wrap: wrap; }
+  .page :global(.tutor-cabinet-page) :global(.cabinet-heading) > :global(.button) { max-width: 140px; min-height: 38px; padding: 7px; font-size: 12px; }
+}.page :global(.wave-emoji) {
+  color: #b49449;
+  font-family: sans-serif;
+  font-size: 27px;
+}
+
+.page :global(.status-filters) {
+  display: flex;
+  margin-bottom: 15px;
+  overflow-x: auto;
+  gap: 5px;
+}
+
+.page :global(.status-filters) button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  background: transparent;
+  color: #879087;
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.page :global(.status-filters) button:hover, .page :global(.status-filters) button:global(.is-active) {
+  border-color: #dfe7dd;
+  background: #edf3eb;
+  color: var(--green);
+}
+
+.page :global(.booking-list) {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.page :global(.booking-person) {
+  display: flex;
+  align-items: center;
+}
+
+.page :global(.booking-person) {
+  min-width: 0;
+  gap: 9px;
+}
+
+.page :global(.booking-person) > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.page :global(.booking-person) strong {
+  color: #3c493f;
+  font-size: 12px;
+}
+
+.page :global(.booking-person) span {
+  overflow: hidden;
+  color: #8a938a;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page :global(.review-pending) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #8b815e;
+  font-size: 12px;
+}
+
+.page :global(.review-form) {
+  display: flex;
+  margin-top: 13px;
+  padding: 14px;
+  border-radius: 8px;
+  flex-direction: column;
+  background: #f7f8f4;
+}
+
+.page :global(.review-form) :global(.field-label) {
+  margin-top: 5px;
+}
+
+.page :global(.rating-picker) {
+  display: flex;
+  gap: 3px;
+}
+
+.page :global(.rating-picker) button {
+  display: grid;
+  padding: 3px;
+  border: 0;
+  background: transparent;
+  color: #c1954e;
+  cursor: pointer;
+  place-items: center;
+}
+
+.page :global(.add-goal-form) {
+  display: flex;
+  margin-top: 9px;
+  gap: 8px;
+}
+
+.page :global(.add-goal-form) :global(.text-input) {
+  flex: 1;
+}
+
+.page :global(.settings-form) {
+  max-width: 550px;
+}
+
+.page :global(.public-reply) {
+  margin-top: 11px;
+  padding: 10px 12px;
+  border-left: 2px solid #9aaf97;
+  background: #f5f7f2;
+}
+
+.page :global(.public-reply) strong {
+  color: #58715a;
+  font-size: 12px;
+}
+
+.page :global(.public-reply) p {
+  margin-top: 4px;
+  color: #788579;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.page :global(.reply-form) {
+  display: flex;
+  margin-top: 11px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.page :global(.reply-form) :global(.text-input) {
+  min-height: 64px;
+  resize: vertical;
+}
+
+.page :global(.settings-form) :global(.button) {
+  margin-top: 3px;
+}
+
+.page :global(.tutor-cabinet-nav) :global(.tutor-mini-profile) {
+  display: flex;
+  margin-top: 16px;
+  padding: 14px 5px 6px;
+  border-top: 1px solid #eef0ea;
+  align-items: center;
+  gap: 8px;
+}
+
+.page :global(.tutor-mini-profile) > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.page :global(.tutor-mini-profile) strong {
+  color: #4b584d;
+  font-size: 12px;
+}
+
+.page :global(.tutor-mini-profile) small {
+  color: #8b948b;
+  font-size: 12px;
+}
+
+.page :global(.inline-notice) {
+  display: flex;
+  margin: -4px 0 15px;
+  padding: 9px 11px;
+  border-radius: 7px;
+  align-items: center;
+  gap: 7px;
+  background: #edf4ec;
+  color: #5b795e;
+  font-size: 12px;
+}
+
+.page :global(.inline-notice) button {
+  display: grid;
+  margin-left: auto;
+  padding: 3px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  place-items: center;
+}
+
+.page :global(.student-initial) {
+  display: grid;
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  background: #e6e9d8;
+  color: #67745e;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 15px;
+  place-items: center;
+}
+
+.page :global(.request-contact) {
+  display: flex;
+  margin: 9px 0;
+  align-items: center;
+  gap: 4px;
+  color: #879087;
+  font-size: 12px;
+}
+
+.page :global(.request-contact) strong {
+  color: #667267;
+  font-weight: 600;
+}
+
+.page :global(.request-contact) span {
+  margin-left: auto;
+  color: #a2a9a1;
+  font-size: 12px;
+}
+
+.page :global(.request-actions) {
+  display: flex;
+  padding-top: 9px;
+  border-top: 1px solid #f0f1ed;
+  gap: 7px;
+}
+
+.page :global(.request-actions) :global(.button) {
+  min-height: 32px;
+  font-size: 12px;
+}
+
+.page :global(.mark-complete) {
+  margin-top: 6px;
+}
+
+.page :global(.slot-calendar-icon) {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: #edf2e9;
+  color: #70866f;
+  place-items: center;
+}
+
+.page :global(.slot-available) {
+  color: #6f896f;
+  font-size: 12px;
+}
+
+.page :global(.add-slot-form) {
+  margin-top: 19px;
+}
+
+.page :global(.add-slot-form) > div {
+  display: flex;
+  gap: 7px;
+}
+
+.page :global(.add-slot-form) :global(.button) {
+  flex: 0 0 auto;
+}
+
+.page :global(.tutor-stat-grid) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.page :global(.tutor-stat-grid) > div {
+  display: flex;
+  min-height: 122px;
+  padding: 15px;
+  border: 1px solid #e8ebe4;
+  border-radius: 9px;
+  flex-direction: column;
+  gap: 5px;
+  background: #fcfcfa;
+}
+
+.page :global(.tutor-stat-grid) > div > span {
+  color: #3e5942;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 30px;
+}
+
+.page :global(.tutor-stat-grid) small {
+  color: #7f897f;
+  font-size: 12px;
+}
+
+.page :global(.tutor-stat-grid) em {
+  margin-top: auto;
+  color: #718772;
+  font-size: 12px;
+  font-style: normal;
+}
+
+.page :global(.stat-tip) {
+  display: flex;
+  margin-top: 15px;
+  padding: 15px;
+  border-radius: 9px;
+  gap: 10px;
+  background: #eef3ea;
+}
+
+.page :global(.stat-tip) > span {
+  color: #b19a4c;
+}
+
+.page :global(.stat-tip) strong {
+  color: #536953;
+  font-size: 12px;
+}
+
+.page :global(.stat-tip) p {
+  margin-top: 4px;
+  color: #7d897d;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.page :global(.demo-footnote) {
+  margin-top: 15px;
+  color: #9ba29a;
+  font-size: 12px;
+  text-align: right;
+}
+
+@media (max-width: 600px) {
+  .page :global(.tutor-cabinet-nav) :global(.tutor-mini-profile) { display: none; }
+  .page :global(.status-filters) { margin-inline: -2px; }
+  .page :global(.status-filters) button { padding-inline: 8px; font-size: 12px; }
+  .page :global(.add-goal-form) { flex-direction: column; }
+  .page :global(.settings-form) :global(.button) { width: 100%; }
+  .page :global(.add-slot-form) > div { display: grid; grid-template-columns: 1fr 1fr; }
+  .page :global(.add-slot-form) > div :global(.button) { grid-column: span 2; }
+  .page :global(.tutor-stat-grid) { grid-template-columns: 1fr; }
+  .page :global(.tutor-stat-grid) > div { min-height: 90px; }
+  .page :global(.demo-footnote) { text-align: left; }
+}

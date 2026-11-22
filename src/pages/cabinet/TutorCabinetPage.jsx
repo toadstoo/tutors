@@ -1,0 +1,170 @@
+import { useState } from 'react'
+import { ArrowRight, CalendarDays, Check, Clock3, ImagePlus, Plus, Settings2, Star, UserRound, X } from 'lucide-react'
+import { Link, useOutletContext } from 'react-router-dom'
+import TutorAvatar from '../../components/TutorAvatar.jsx'
+import { statusLabels, tutors } from '../../data/tutors.js'
+import { usePersistentState } from '../../hooks/usePersistentState.js'
+import { formatDate } from '../../utils/format.js'
+import styles from './CabinetPage.module.css'
+
+const defaultInbox = [
+  { id: 'TP-24025', tutorId: 'maria-smirnova', studentName: 'Никита', contact: 'nikita@example.com', subject: 'Математика', goal: 'Подготовка к ЕГЭ', date: '2026-11-27', time: '16:00', format: 'Онлайн', status: 'sent' },
+  { id: 'TP-24022', tutorId: 'maria-smirnova', studentName: 'Полина', contact: '+7 900 000-00-00', subject: 'Математика', goal: 'Олимпиадная подготовка', date: '2026-11-28', time: '18:30', format: 'Онлайн', status: 'sent' },
+  { id: 'TP-24011', tutorId: 'maria-smirnova', studentName: 'Кирилл', contact: 'kirill@example.com', subject: 'Геометрия', goal: 'Повышение успеваемости', date: '2026-11-20', time: '17:00', format: 'Офлайн', status: 'completed' },
+]
+
+function TutorCabinetPage() {
+  const [activeTab, setActiveTab] = useState('requests')
+  const [inbox, setInbox] = usePersistentState('tutor-inbox', defaultInbox)
+  const { tutorProfile, setTutorProfile, tutorSlots: slots, setTutorSlots: setSlots, tutorPhotoUrl, setTutorPhotoUrl } = useOutletContext()
+  const profile = { ...tutors[0], ...tutorProfile }
+  const [reviewReplies, setReviewReplies] = usePersistentState('tutor-review-replies', {})
+  const [notice, setNotice] = useState('')
+  const [photoError, setPhotoError] = useState('')
+  const tutor = profile
+  const pendingCount = inbox.filter((request) => request.status === 'sent').length
+
+  const updateRequest = (id, status) => {
+    setInbox((current) => current.map((request) => request.id === id ? { ...request, status } : request))
+    setNotice(status === 'confirmed' ? 'Заявка подтверждена. Слот больше не отображается как свободный.' : status === 'declined' ? 'Заявка отклонена.' : 'Занятие отмечено как завершённое.')
+  }
+
+  const addSlot = (event) => {
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
+    const slot = `${formData.get('date')}, ${formData.get('time')}`
+    if (!slots.includes(slot)) setSlots([...slots, slot])
+    event.currentTarget.reset()
+  }
+
+  const saveProfile = (event) => {
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
+    const subjects = String(formData.get('subjects')).split(',').map((item) => item.trim()).filter(Boolean)
+    const tutorGoals = String(formData.get('goals')).split(',').map((item) => item.trim()).filter(Boolean)
+    setTutorProfile((current) => ({
+      ...current,
+      name: String(formData.get('name')).trim(),
+      description: String(formData.get('about')).trim(),
+      shortDescription: String(formData.get('about')).trim(),
+      subjects,
+      subject: subjects[0] || '',
+      goals: tutorGoals,
+      education: String(formData.get('education')).trim(),
+      experience: Number(formData.get('experience')),
+      price: Number(formData.get('price')),
+      duration: Number(formData.get('duration')),
+      formats: [String(formData.get('format'))],
+    }))
+    setNotice('Изменения профиля сохранены в этом браузере.')
+  }
+
+  const saveReviewReply = (event, reviewId) => {
+    event.preventDefault()
+    const reply = String(new FormData(event.currentTarget).get('reply')).trim()
+    if (!reply || reviewReplies[reviewId]) return
+    setReviewReplies((current) => ({ ...current, [reviewId]: reply }))
+    setNotice('Публичный ответ на отзыв сохранён.')
+  }
+
+  const previewPhoto = (event) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setPhotoError('Выберите файл изображения.')
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError('Размер фотографии не должен превышать 5 МБ.')
+      return
+    }
+    setPhotoError('')
+    setTutorPhotoUrl(URL.createObjectURL(file))
+  }
+
+  return (
+    <div className={`${styles.page} container tutor-cabinet-page`}>
+      <div className="breadcrumbs"><Link to="/">Главная</Link><span>/</span><span>Кабинет преподавателя</span></div>
+      <div className="cabinet-heading">
+        <div><span className="eyebrow">Кабинет преподавателя</span><h1>Здравствуйте, {profile.name.split(' ')[0]} <span className="wave-emoji">✳</span></h1><p>Ваши ученики, расписание и развитие профиля — в одном месте.</p></div>
+        <Link className="button button-outline" to={`/tutors/${tutor.id}`}>Посмотреть профиль <ArrowRight size={16} /></Link>
+      </div>
+      <div className="cabinet-layout">
+        <aside className="cabinet-nav tutor-cabinet-nav" aria-label="Разделы кабинета преподавателя">
+          <button className={activeTab === 'requests' ? 'is-active' : ''} type="button" onClick={() => setActiveTab('requests')}><CalendarDays size={17} /> Входящие заявки <span>{pendingCount}</span></button>
+          <button className={activeTab === 'schedule' ? 'is-active' : ''} type="button" onClick={() => setActiveTab('schedule')}><Clock3 size={17} /> Расписание</button>
+          <button className={activeTab === 'profile' ? 'is-active' : ''} type="button" onClick={() => setActiveTab('profile')}><UserRound size={17} /> Мой профиль</button>
+          <button className={activeTab === 'reviews' ? 'is-active' : ''} type="button" onClick={() => setActiveTab('reviews')}><Star size={17} /> Отзывы</button>
+          <button className={activeTab === 'stats' ? 'is-active' : ''} type="button" onClick={() => setActiveTab('stats')}><Settings2 size={17} /> Статистика</button>
+          <div className="tutor-mini-profile"><TutorAvatar tutor={tutor} size="small" photoUrl={tutorPhotoUrl} /><span><strong>{profile.name}</strong><small>{tutor.subject}</small></span></div>
+        </aside>
+        <section className="cabinet-content">
+          {notice && <div className="inline-notice" role="status"><Check size={16} /> {notice}<button type="button" aria-label="Закрыть сообщение" onClick={() => setNotice('')}><X size={15} /></button></div>}
+          {activeTab === 'requests' && (
+            <>
+              <div className="cabinet-section-heading"><div><h2>Входящие заявки</h2><p>Выберите удобные занятия и подтвердите их.</p></div><span className="cabinet-count">{pendingCount} требуют ответа</span></div>
+              <div className="tutor-inbox-list">
+                {inbox.map((request) => (
+                  <article className="tutor-request-card" key={request.id}>
+                    <div className="student-request-person"><span className="student-initial">{request.studentName.slice(0, 1)}</span><div><strong>{request.studentName}</strong><span>Цель: {request.goal}</span></div><span className={`status-pill status-${request.status}`}>{statusLabels[request.status]}</span></div>
+                    <div className="student-booking-info"><span><CalendarDays size={15} /> {formatDate(request.date)} в {request.time}</span><span>{request.subject} · {request.format}</span></div>
+                    <div className="request-contact">Контакт: <strong>{request.contact}</strong> <span>№ {request.id}</span></div>
+                    {request.status === 'sent' && <div className="request-actions"><button className="button button-dark button-small" type="button" onClick={() => updateRequest(request.id, 'confirmed')}><Check size={14} /> Подтвердить</button><button className="button button-danger-outline button-small" type="button" onClick={() => updateRequest(request.id, 'declined')}>Отклонить</button></div>}
+                    {request.status === 'confirmed' && <button className="text-link mark-complete" type="button" onClick={() => updateRequest(request.id, 'completed')}>Отметить занятие завершённым <ArrowRight size={14} /></button>}
+                  </article>
+                ))}
+              </div>
+            </>
+          )}
+          {activeTab === 'schedule' && (
+            <><div className="cabinet-section-heading"><div><h2>Свободные слоты</h2><p>Время, которое ученики могут выбрать для заявки.</p></div><span className="cabinet-count">{slots.length} слота</span></div>
+              <div className="tutor-slots-list">{slots.map((slot, index) => <div className="tutor-slot-row" key={`${slot}-${index}`}><span className="slot-calendar-icon"><CalendarDays size={17} /></span><strong>{slot}</strong><span className="slot-available">Свободно</span><button type="button" aria-label={`Удалить слот ${slot}`} onClick={() => setSlots(slots.filter((_, slotIndex) => slotIndex !== index))}><X size={16} /></button></div>)}</div>
+              <form className="add-slot-form" onSubmit={addSlot}><span className="field-label">Добавить доступное время</span><div><input className="text-input" type="date" name="date" min={new Date().toISOString().slice(0, 10)} required aria-label="Дата" /><input className="text-input" type="time" name="time" required aria-label="Время" /><button className="button button-dark button-small" type="submit"><Plus size={15} /> Добавить</button></div></form>
+            </>
+          )}
+          {activeTab === 'profile' && (
+            <><div className="cabinet-section-heading"><div><h2>Профиль преподавателя</h2><p>Покажите ученикам ваш подход и опыт.</p></div></div>
+              <form className="settings-form" onSubmit={saveProfile}>
+                <div className="photo-upload-row">
+                  {tutorPhotoUrl ? <img className="photo-upload-preview" src={tutorPhotoUrl} alt="Предварительный просмотр фотографии профиля" /> : <TutorAvatar tutor={tutor} />}
+                  <label className="photo-upload-control"><input type="file" accept="image/*" onChange={previewPhoto} /><ImagePlus size={16} /> Загрузить фотографию</label>
+                  {photoError && <span className="field-error" role="alert">{photoError}</span>}
+                  <span className="privacy-note">Только локальный предпросмотр — файл не загружается на сервер.</span>
+                </div>
+                <label className="form-field">Имя<input className="text-input" name="name" defaultValue={profile.name} required /></label>
+                <label className="form-field">Коротко о себе<textarea className="text-input" name="about" defaultValue={profile.description} required minLength="20" rows="4" /></label>
+                <label className="form-field">Предметы, через запятую<input className="text-input" name="subjects" defaultValue={profile.subjects.join(', ')} required /></label>
+                <label className="form-field">Цели обучения, через запятую<input className="text-input" name="goals" defaultValue={profile.goals.join(', ')} required /></label>
+                <label className="form-field">Образование<input className="text-input" name="education" defaultValue={profile.education} required /></label>
+                <div className="form-row">
+                  <label className="form-field">Опыт преподавания, лет<input className="text-input" name="experience" type="number" min="0" defaultValue={profile.experience} required /></label>
+                  <label className="form-field">Формат занятий<select className="text-input" name="format" defaultValue={profile.formats[0]}><option>Онлайн</option><option>Офлайн</option><option>Гибрид</option></select></label>
+                </div>
+                <div className="form-row"><label className="form-field">Стоимость за занятие, ₽<input className="text-input" name="price" type="number" min="500" step="100" defaultValue={profile.price} required /></label><label className="form-field">Длительность занятия<select className="text-input" name="duration" defaultValue={profile.duration}><option value="45">45 минут</option><option value="60">60 минут</option></select></label></div>
+                <p className="privacy-note">Изменения сохраняются только в вашем браузере и не отправляются на сервер.</p>
+                <button className="button button-dark" type="submit">Сохранить профиль <Check size={15} /></button>
+              </form>
+            </>
+          )}
+          {activeTab === 'reviews' && (
+            <><div className="cabinet-section-heading"><div><h2>Отзывы учеников</h2><p>Один публичный ответ помогает начать диалог.</p></div><span className="rating"><Star size={15} fill="currentColor" /> {tutor.rating.toFixed(2)} · {tutor.reviews} отзывов</span></div>
+              <div className="tutor-review-list">{tutor.reviewsList.map((review, index) => {
+                const reviewId = `${tutor.id}-${index}`
+                return <article className="tutor-review-card" key={reviewId}><div className="review-top"><span className="review-avatar">{review.author.slice(0, 1)}</span><div><strong>{review.author}</strong><span className="review-stars" aria-label={`Оценка ${review.rating} из 5`}>{'★'.repeat(review.rating)}</span></div></div><p>{review.text}</p>{reviewReplies[reviewId] ? <div className="public-reply"><strong>Ваш ответ</strong><p>{reviewReplies[reviewId]}</p></div> : <form className="reply-form" onSubmit={(event) => saveReviewReply(event, reviewId)}><label className="visually-hidden" htmlFor={`reply-${reviewId}`}>Ответ на отзыв {review.author}</label><textarea className="text-input" id={`reply-${reviewId}`} name="reply" rows="2" required maxLength="500" placeholder="Напишите короткий ответ ученику" /><button className="button button-outline button-small" type="submit">Опубликовать ответ <ArrowRight size={14} /></button></form>}</article>
+              })}</div>
+            </>
+          )}
+          {activeTab === 'stats' && (
+            <><div className="cabinet-section-heading"><div><h2>Немного цифр</h2><p>Статистика за текущий месяц.</p></div><span className="cabinet-count">Ноябрь 2026</span></div>
+              <div className="tutor-stat-grid"><div><span>12</span><small>получено заявок</small><em>+3 за неделю</em></div><div><span>8</span><small>подтверждено</small><em>67% от заявок</em></div><div><span>6</span><small>занятий завершено</small><em>+2 за неделю</em></div></div>
+              <div className="stat-tip"><span>✦</span><div><strong>Ваши ученики ценят понятные объяснения</strong><p>Попросите оставить отзыв после завершённого занятия — он поможет другим выбрать вас.</p></div></div>
+            </>
+          )}
+        </section>
+      </div>
+      <p className="demo-footnote">Демонстрационный кабинет: изменения и статусы имитируются локально в браузере.</p>
+    </div>
+  )
+}
+
+export default TutorCabinetPage

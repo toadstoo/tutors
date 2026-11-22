@@ -1,0 +1,70 @@
+.page h1 {
+  margin: 19px 0 14px;
+  color: var(--ink);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(44px, 5.2vw, 66px);
+  font-weight: 400;
+  letter-spacing: -2.7px;
+  line-height: 1.08;
+}
+
+.page {
+  position: relative;
+  display: flex;
+  min-height: 540px;
+  padding-block: 70px;
+  overflow: hidden;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.page :global(.not-found-number) {
+  color: #dfe7dc;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 120px;
+  letter-spacing: -8px;
+  line-height: 0.8;
+}
+
+.page :global(.eyebrow) {
+  margin-top: 23px;
+}
+
+.page h1 {
+  margin: 11px 0;
+  font-size: 48px;
+}
+
+.page p {
+  max-width: 400px;
+  color: #7b867c;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.page :global(.not-found-actions) {
+  display: flex;
+  margin-top: 22px;
+  align-items: center;
+  gap: 20px;
+}
+
+.page :global(.not-found-flower) {
+  position: absolute;
+  right: 70px;
+  color: #e8eee4;
+  font-size: 230px;
+  transform: rotate(-14deg);
+}
+
+.page:not(:global(.container)) {
+  max-width: 700px;
+}
+
+@media (max-width: 600px) {
+  .page { min-height: 450px; }
+  .page :global(.not-found-number) { font-size: 90px; }
+  .page h1 { font-size: 39px; }
+  .page :global(.not-found-flower) { right: -30px; font-size: 160px; opacity: 0.65; }
+}

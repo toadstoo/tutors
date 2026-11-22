@@ -1,0 +1,675 @@
+.page :global(.home-hero) {
+  overflow: hidden;
+  background: #f1f3eb;
+}
+
+.page :global(.hero-grid) {
+  display: grid;
+  width: min(1200px, calc(100% - 64px));
+  min-height: 540px;
+  margin-inline: auto;
+  grid-template-columns: 1fr 0.92fr;
+  align-items: center;
+  gap: 28px;
+}
+
+.page :global(.hero-copy) {
+  position: relative;
+  z-index: 2;
+  padding: 57px 0 52px;
+}
+
+.page :global(.hero-note) {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #718174;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.page :global(.note-star) {
+  color: #c49336;
+  font-size: 19px;
+}
+
+.page :global(.hero-copy) h1 {
+  margin: 19px 0 14px;
+  color: var(--ink);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(44px, 5.2vw, 66px);
+  font-weight: 400;
+  letter-spacing: -2.7px;
+  line-height: 1.08;
+}
+
+.page :global(.highlight-word) {
+  position: relative;
+  z-index: 0;
+  color: var(--green);
+  font-style: italic;
+}
+
+.page :global(.highlight-word)::after {
+  position: absolute;
+  z-index: -1;
+  right: -5px;
+  bottom: 1px;
+  left: -3px;
+  height: 13px;
+  border-radius: 50%;
+  background: #e5d987;
+  content: '';
+  transform: rotate(-2deg);
+}
+
+.page :global(.hero-description) {
+  max-width: 430px;
+  color: #727d73;
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+.page :global(.hero-search) {
+  position: relative;
+  display: flex;
+  width: min(520px, 100%);
+  height: 62px;
+  margin-top: 30px;
+  padding: 7px;
+  border: 1px solid #e6e8df;
+  border-radius: 12px;
+  align-items: center;
+  gap: 11px;
+  background: #fff;
+  box-shadow: 0 9px 25px rgba(48, 57, 47, 0.06);
+  color: #87918a;
+}
+
+.page :global(.hero-search) > svg {
+  flex: 0 0 auto;
+  margin-left: 9px;
+}
+
+.page :global(.hero-search) input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.page :global(.hero-search) input::placeholder {
+  color: #a4aaa4;
+}
+
+.page :global(.hero-search) :global(.button) {
+  min-height: 46px;
+  flex: 0 0 auto;
+  padding-inline: 17px;
+  font-size: 13px;
+}
+
+.page :global(.goal-suggestions) {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 7px);
+  right: 0;
+  left: 0;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 14px 35px rgba(42, 52, 43, 0.14);
+  list-style: none;
+}
+
+.page :global(.goal-suggestions) button {
+  display: flex;
+  width: 100%;
+  padding: 11px;
+  border: 0;
+  border-radius: 8px;
+  align-items: center;
+  gap: 11px;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  text-align: left;
+}
+
+.page :global(.goal-suggestions) button:hover {
+  background: #f4f6f1;
+}
+
+.page :global(.goal-suggestions) button > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.page :global(.goal-suggestions) small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.page :global(.hero-under-search) {
+  display: flex;
+  margin-top: 13px;
+  align-items: center;
+  gap: 9px;
+  color: #8d968d;
+  font-size: 12px;
+}
+
+.page :global(.hero-under-search) button {
+  padding: 5px 9px;
+  border: 1px solid #dfe4dc;
+  border-radius: 20px;
+  background: transparent;
+  color: #617362;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.page :global(.hero-under-search) button:hover {
+  border-color: #aab9a9;
+  background: #fff;
+}
+
+.page :global(.hero-proof) {
+  display: flex;
+  margin-top: 32px;
+  align-items: center;
+  gap: 12px;
+}
+
+.page :global(.mini-avatars) {
+  display: flex;
+  padding-left: 3px;
+}
+
+.page :global(.mini-avatars) span {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  margin-left: -4px;
+  border: 2px solid #f1f3eb;
+  border-radius: 50%;
+  background: #d8c6b8;
+  color: #605447;
+  font-size: 12px;
+  font-weight: 700;
+  place-items: center;
+}
+
+.page :global(.mini-avatars) span:nth-child(2) { background: #d6e5d8; }
+.page :global(.mini-avatars) span:nth-child(3) { background: #d8dced; }
+.page :global(.mini-avatars) span:nth-child(4) { background: #fff; color: var(--green); }
+
+.page :global(.hero-proof) p {
+  color: #7d877d;
+  font-size: 12px;
+}
+
+.page :global(.hero-proof) strong {
+  color: var(--ink);
+}
+
+.page :global(.hero-art) {
+  position: relative;
+  min-width: 0;
+  height: 450px;
+}
+
+.page :global(.hero-orbit) {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border: 1px solid rgba(89, 119, 89, 0.15);
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotate(-19deg);
+}
+
+.page :global(.orbit-one) { width: 410px; height: 300px; }
+.page :global(.orbit-two) { width: 330px; height: 390px; transform: translate(-50%, -50%) rotate(28deg); }
+
+.page :global(.hero-sun) {
+  position: absolute;
+  z-index: 2;
+  top: 61px;
+  right: 74px;
+  display: flex;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: #f3d577;
+  color: #685a31;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 14px;
+  line-height: 1.15;
+  text-align: center;
+  transform: rotate(9deg);
+}
+
+.page :global(.hero-sun) svg { position: absolute; top: 19px; right: 15px; color: #b4862a; }
+
+.page :global(.hero-shape) {
+  position: absolute;
+  display: grid;
+  place-items: center;
+}
+
+.page :global(.shape-main) {
+  z-index: 1;
+  top: 99px;
+  left: 50%;
+  width: 238px;
+  height: 274px;
+  border-radius: 47% 53% 43% 57% / 49% 42% 58% 51%;
+  background: #819b7c;
+  transform: translateX(-51%) rotate(-7deg);
+}
+
+.page :global(.shape-face) {
+  display: grid;
+  width: 145px;
+  height: 160px;
+  border: 4px solid rgba(248, 242, 222, 0.83);
+  border-radius: 45% 45% 48% 48%;
+  align-items: center;
+  background: #e9c2a1;
+  color: #6b6253;
+  font-size: 67px;
+  line-height: 1;
+  place-items: center;
+  transform: rotate(5deg);
+}
+
+.page :global(.shape-small) {
+  z-index: 2;
+  right: 44px;
+  bottom: 70px;
+  width: 77px;
+  height: 77px;
+  border-radius: 24px 42px 25px 42px;
+  background: #d7a68b;
+  color: #fff0dc;
+  font-size: 39px;
+  transform: rotate(26deg);
+}
+
+.page :global(.shape-leaf) {
+  z-index: 0;
+  bottom: 69px;
+  left: 55px;
+  width: 64px;
+  height: 88px;
+  border-radius: 50% 5% 50% 5%;
+  background: #a6b691;
+  color: #f4efd9;
+  font-size: 30px;
+  transform: rotate(-32deg);
+}
+
+.page :global(.hero-note-card) {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  min-width: 180px;
+  padding: 11px 13px;
+  border: 1px solid rgba(228, 230, 219, 0.8);
+  border-radius: 11px;
+  align-items: center;
+  gap: 10px;
+  background: #fff;
+  box-shadow: 0 10px 27px rgba(37, 46, 37, 0.08);
+}
+
+.page :global(.note-card-top) { top: 95px; left: 0; }
+.page :global(.note-card-bottom) { right: 3px; bottom: 103px; }
+
+.page :global(.hero-note-card) > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.page :global(.hero-note-card) strong { color: var(--ink); font-size: 13px; }
+.page :global(.hero-note-card) small { color: #89918a; font-size: 12px; }
+
+.page :global(.note-icon) {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  place-items: center;
+}
+
+.page :global(.note-icon-green) { background: #e8f1e8; color: #58805d; }
+.page :global(.note-icon-peach) { background: #faeee4; color: #c1844d; font-size: 19px; }
+
+.page :global(.hero-art-caption) {
+  position: absolute;
+  right: 7px;
+  bottom: 11px;
+  display: flex;
+  align-items: end;
+  gap: 6px;
+  color: #778275;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 15px;
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.page :global(.hero-art-caption) svg { color: #718c71; }
+
+.page :global(.goal-section) {
+  padding-top: 90px;
+  padding-bottom: 92px;
+}
+
+.page :global(.how-heading) h2, .page :global(.bottom-cta) h2 {
+  margin: 8px 0 8px;
+  color: var(--ink);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 34px;
+  font-weight: 400;
+  letter-spacing: -1px;
+  line-height: 1.2;
+}
+
+.page :global(.goal-grid) {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.page :global(.goal-card) {
+  position: relative;
+  display: flex;
+  min-height: 150px;
+  padding: 18px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  flex-direction: column;
+  justify-content: space-between;
+  text-decoration: none;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.page :global(.goal-card):hover {
+  box-shadow: 0 11px 25px rgba(44, 57, 44, 0.1);
+  transform: translateY(-3px);
+}
+
+.page :global(.goal-card-1) { background: #eef0e5; }
+.page :global(.goal-card-2) { background: #f3e7df; }
+.page :global(.goal-card-3) { background: #e9efea; }
+.page :global(.goal-card-4) { background: #f1eddf; }
+
+.page :global(.goal-index) {
+  color: #7c877b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.page :global(.goal-card-copy) {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.page :global(.goal-card-copy) strong {
+  max-width: 150px;
+  color: #344236;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 19px;
+  font-weight: 400;
+  line-height: 1.18;
+}
+
+.page :global(.goal-card-copy) small {
+  color: #858b82;
+  font-size: 12px;
+}
+
+.page :global(.goal-arrow) {
+  position: absolute;
+  right: 14px;
+  bottom: 15px;
+  display: grid;
+  width: 29px;
+  height: 29px;
+  border: 1px solid rgba(70, 86, 69, 0.15);
+  border-radius: 50%;
+  color: #536d56;
+  place-items: center;
+}
+
+.page :global(.goal-decoration) {
+  position: absolute;
+  top: 15px;
+  right: 19px;
+  color: rgba(80, 104, 79, 0.18);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 46px;
+  line-height: 1;
+  transform: rotate(-8deg);
+}
+
+.page :global(.featured-section) {
+  padding: 77px 0 84px;
+  background: #f3f3ed;
+}
+
+.page :global(.how-section) {
+  display: grid;
+  padding-top: 95px;
+  padding-bottom: 90px;
+  grid-template-columns: 0.72fr 1.5fr;
+  gap: 55px;
+}
+
+.page :global(.how-heading) h2 {
+  margin-top: 12px;
+  margin-bottom: 23px;
+  font-size: 36px;
+}
+
+.page :global(.steps-list) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.page :global(.step-card) {
+  position: relative;
+  min-height: 208px;
+  padding: 17px 15px;
+  border: 1px solid #e9ebe5;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.page :global(.step-number) {
+  color: #a4aaa3;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.page :global(.step-icon) {
+  display: grid;
+  width: 33px;
+  height: 33px;
+  margin: 20px 0 13px;
+  border-radius: 10px;
+  font-size: 22px;
+  place-items: center;
+}
+
+.page :global(.step-icon-yellow) { background: #f5efd8; color: #a7893e; }
+.page :global(.step-icon-pink) { background: #f3e6e0; color: #a67d6d; }
+.page :global(.step-icon-green) { background: #e8efe7; color: #67856a; }
+
+.page :global(.step-card) h3 {
+  margin: 0 0 7px;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.page :global(.step-card) p {
+  color: #858d85;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.page :global(.step-arrow) {
+  position: absolute;
+  top: 22px;
+  right: 14px;
+  color: #9ca59b;
+}
+
+.page :global(.bottom-cta) {
+  position: relative;
+  display: flex;
+  min-height: 245px;
+  padding: 41px 50px;
+  overflow: hidden;
+  border-radius: 15px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  background: #e9eee6;
+}
+
+.page :global(.bottom-cta) h2 {
+  margin-top: 10px;
+  font-size: 37px;
+}
+
+.page :global(.bottom-cta) h2 span {
+  color: #648168;
+  font-style: italic;
+}
+
+.page :global(.bottom-cta-action) {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 13px;
+}
+
+.page :global(.bottom-cta-action) p {
+  color: #778276;
+  font-size: 13px;
+}
+
+.page :global(.cta-flower) {
+  position: absolute;
+  right: 230px;
+  bottom: -71px;
+  color: rgba(139, 165, 133, 0.22);
+  font-size: 230px;
+  line-height: 1;
+  transform: rotate(17deg);
+}
+
+@media (max-width: 1050px) {
+  .page :global(.hero-grid) {
+    width: min(100% - 44px, 900px);
+  }
+  .page :global(.hero-grid) { grid-template-columns: 1fr 0.85fr; min-height: 490px; gap: 10px; }
+  .page :global(.hero-art) { transform: scale(0.9); transform-origin: center; }
+  .page :global(.hero-copy) h1 { font-size: 56px; }
+  .page :global(.how-section) { grid-template-columns: 0.68fr 1.5fr; gap: 25px; }
+}
+
+@media (max-width: 800px) {
+  .page :global(.hero-grid) {
+    width: min(100% - 36px, 680px);
+  }
+  .page :global(.hero-grid) { min-height: 480px; grid-template-columns: 1fr 0.75fr; gap: 0; }
+  .page :global(.hero-copy) { padding-block: 44px; }
+  .page :global(.hero-copy) h1 { font-size: 49px; }
+  .page :global(.hero-description) { font-size: 14px; }
+  .page :global(.hero-art) { height: 410px; margin-right: -70px; transform: scale(0.78); }
+  .page :global(.hero-search) { height: 57px; }
+  .page :global(.hero-search) :global(.button) { min-height: 43px; padding-inline: 12px; }
+  .page :global(.hero-under-search) { flex-wrap: wrap; }
+  .page :global(.goal-section) { padding-block: 67px; }
+  .page :global(.goal-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page :global(.goal-card) { min-height: 132px; }
+  .page :global(.featured-section) { padding-block: 63px; }
+  .page :global(.how-section) { padding-block: 67px; grid-template-columns: 1fr; gap: 23px; }
+  .page :global(.how-heading) { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px; }
+  .page :global(.how-heading) h2 { width: 100%; font-size: 32px; }
+  .page :global(.steps-list) { gap: 8px; }
+  .page :global(.step-card) { min-height: 190px; padding: 13px 11px; }
+  .page :global(.bottom-cta) { min-height: 215px; padding: 30px; }
+  .page :global(.bottom-cta) h2 { font-size: 32px; }
+}
+
+@media (max-width: 600px) {
+  .page :global(.hero-grid) {
+    width: calc(100% - 32px);
+  }
+  .page :global(.hero-grid) { display: flex; min-height: auto; flex-direction: column; align-items: stretch; }
+  .page :global(.hero-copy) { padding: 44px 0 8px; }
+  .page :global(.hero-copy) h1 { margin-top: 15px; font-size: clamp(43px, 12vw, 57px); letter-spacing: -2px; }
+  .page :global(.hero-description) { max-width: 390px; font-size: 14px; }
+  .page :global(.hero-search) { margin-top: 23px; }
+  .page :global(.hero-search) input { font-size: 12px; }
+  .page :global(.hero-search) :global(.button) { padding-inline: 11px; font-size: 12px; }
+  .page :global(.hero-under-search) { gap: 6px; }
+  .page :global(.hero-under-search) button { font-size: 12px; }
+  .page :global(.hero-proof) { margin-top: 20px; }
+  .page :global(.hero-art) { width: 100%; height: 270px; margin: 0; transform: scale(0.72); transform-origin: top center; }
+  .page :global(.hero-sun) { top: 12px; right: 27px; }
+  .page :global(.shape-main) { top: 40px; }
+  .page :global(.shape-small) { right: 5px; bottom: 22px; }
+  .page :global(.shape-leaf) { bottom: 10px; left: 17px; }
+  .page :global(.note-card-top) { top: 47px; left: -21px; }
+  .page :global(.note-card-bottom) { right: -18px; bottom: 50px; }
+  .page :global(.hero-art-caption) { right: -3px; bottom: -10px; }
+  .page :global(.goal-section) { padding-block: 51px; }
+  .page :global(.goal-grid) { gap: 8px; }
+  .page :global(.goal-card) { min-height: 126px; padding: 13px; }
+  .page :global(.goal-card-copy) strong { font-size: 19px; }
+  .page :global(.goal-decoration) { right: 12px; font-size: 36px; }
+  .page :global(.goal-arrow) { right: 9px; bottom: 9px; width: 25px; height: 25px; }
+  .page :global(.featured-section) { padding-block: 50px; }
+  .page :global(.featured-section) :global(.section-heading) { align-items: center; }
+  .page :global(.how-section) { padding-block: 52px; }
+  .page :global(.how-heading) { align-items: flex-start; }
+  .page :global(.how-heading) h2 { margin-bottom: 12px; font-size: 31px; }
+  .page :global(.steps-list) { grid-template-columns: 1fr; }
+  .page :global(.step-card) { min-height: 145px; padding: 13px 15px 14px 64px; }
+  .page :global(.step-number) { position: absolute; top: 15px; left: 15px; }
+  .page :global(.step-icon) { position: absolute; top: 42px; left: 14px; margin: 0; }
+  .page :global(.step-card) h3 { margin-top: 18px; }
+  .page :global(.step-card) p { max-width: 310px; }
+  .page :global(.step-arrow) { top: 15px; right: 14px; }
+  .page :global(.bottom-cta) { min-height: 0; padding: 26px 20px; flex-direction: column; align-items: flex-start; gap: 13px; }
+  .page :global(.bottom-cta) h2 { font-size: 31px; }
+  .page :global(.bottom-cta-action) { gap: 10px; }
+  .page :global(.cta-flower) { right: 4px; bottom: 4px; font-size: 90px; }
+}

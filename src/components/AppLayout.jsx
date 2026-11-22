@@ -1,0 +1,123 @@
+import { useEffect, useState } from 'react'
+import { ArrowRight, BookOpen, Heart, Menu, X } from 'lucide-react'
+import { Link, NavLink, Outlet } from 'react-router-dom'
+import { usePersistentState } from '../hooks/usePersistentState.js'
+import { initialBookings, tutors } from '../data/tutors.js'
+
+function AppLayout() {
+  const [favorites, setFavorites] = usePersistentState('tutor-favorites', [])
+  const [compareIds, setCompareIds] = usePersistentState('tutor-compare', [])
+  const [bookings, setBookings] = usePersistentState('tutor-bookings', initialBookings)
+  const [auth, setAuth] = usePersistentState('tutor-demo-auth', { isAuthenticated: false, role: 'student', name: '' })
+  const [tutorProfile, setTutorProfile] = usePersistentState('tutor-profile', tutors[0])
+  const [tutorSlots, setTutorSlots] = usePersistentState('tutor-slots', tutors[0].schedule)
+  const [tutorPhotoUrl, setTutorPhotoUrl] = useState('')
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const selectedTutors = tutors.filter((tutor) => compareIds.includes(tutor.id))
+
+  useEffect(() => {
+    if (!tutorPhotoUrl) return undefined
+    return () => URL.revokeObjectURL(tutorPhotoUrl)
+  }, [tutorPhotoUrl])
+
+  const toggleFavorite = (id) => {
+    setFavorites((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    )
+  }
+
+  const toggleCompare = (id) => {
+    setCompareIds((current) => {
+      if (current.includes(id)) return current.filter((item) => item !== id)
+      if (current.length >= 3) return current
+      return [...current, id]
+    })
+  }
+
+  const closeMenu = () => setMobileMenuOpen(false)
+  const logout = () => {
+    setAuth({ isAuthenticated: false, role: 'student', name: '' })
+    closeMenu()
+  }
+  const navClass = ({ isActive }) => `nav-link${isActive ? ' is-active' : ''}`
+
+  return (
+    <>
+      <a className="skip-link" href="#main-content">Перейти к содержимому</a>
+      <header className="site-header">
+        <div className="header-inner">
+          <Link className="brand" to="/" aria-label="Тёплый круг — на главную" onClick={closeMenu}>
+            <span className="brand-mark"><BookOpen size={19} strokeWidth={2.2} /></span>
+            <span>tutors<span className="brand-dot">.</span></span>
+          </Link>
+          <button
+            className="icon-button mobile-menu-button"
+            type="button"
+            aria-label={mobileMenuOpen ? 'Закрыть меню' : 'Открыть меню'}
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen((open) => !open)}
+          >
+            {mobileMenuOpen ? <X size={21} /> : <Menu size={21} />}
+          </button>
+          <nav className={`main-nav${mobileMenuOpen ? ' is-open' : ''}`} aria-label="Основная навигация">
+            <NavLink className={navClass} to="/catalog" onClick={closeMenu}>Репетиторы</NavLink>
+            <NavLink className={navClass} to="/wizard" onClick={closeMenu}>Подбор по цели</NavLink>
+            <NavLink className={navClass} to="/cabinet/tutor" onClick={closeMenu}>Преподавателям</NavLink>
+            {auth.isAuthenticated && <button className="nav-logout" type="button" onClick={logout}>Выйти из аккаунта</button>}
+          </nav>
+          <div className="header-actions">
+            <Link className="header-favorites" to="/catalog?favorites=true" aria-label={`Избранное, ${favorites.length}`}>
+              <Heart size={18} />
+              <span>Избранное</span>
+              {favorites.length > 0 && <span className="header-count">{favorites.length}</span>}
+            </Link>
+            {auth.isAuthenticated && <button className="header-logout" type="button" onClick={logout}>Выйти</button>}
+            <Link className="button button-dark button-small" to={auth.isAuthenticated ? `/cabinet/${auth.role}` : '/login'}>
+              {auth.isAuthenticated ? 'Личный кабинет' : 'Войти'} <ArrowRight size={15} />
+            </Link>
+          </div>
+        </div>
+      </header>
+      <main id="main-content" className="page-main">
+        <Outlet context={{
+          favorites,
+          toggleFavorite,
+          compareIds,
+          toggleCompare,
+          bookings,
+          setBookings,
+          auth,
+          setAuth,
+          tutorProfile,
+          setTutorProfile,
+          tutorSlots,
+          setTutorSlots,
+          tutorPhotoUrl,
+          setTutorPhotoUrl,
+        }} />
+      </main>
+      <footer className="site-footer">
+        <div className="footer-inner">
+          <Link className="brand footer-brand" to="/">
+            <span className="brand-mark"><BookOpen size={18} /></span>
+            <span>tutors<span className="brand-dot">.</span></span>
+          </Link>
+          <p>Помогаем найти своего преподавателя</p>
+          <div className="footer-links">
+            <Link to="/catalog">Найти репетитора</Link>
+            <Link to="/cabinet/tutor">Стать преподавателем</Link>
+            <span>© 2026 tutors</span>
+          </div>
+        </div>
+      </footer>
+      {selectedTutors.length > 0 && (
+        <div className="compare-float">
+          <span><strong>{selectedTutors.length}</strong> {selectedTutors.length === 1 ? 'репетитор' : 'репетитора'} для сравнения</span>
+          <Link className="button button-dark button-small" to="/catalog#comparison">Сравнить <ArrowRight size={15} /></Link>
+        </div>
+      )}
+    </>
+  )
+}
+
+export default AppLayout
