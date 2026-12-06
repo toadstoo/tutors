@@ -40,8 +40,47 @@ test('полный путь заявки работает через REST API и
     const { token: studentToken } = await loginResponse.json()
     assert.equal(loginResponse.status, 200)
 
+    const profileHeaders = { Authorization: `Bearer ${studentToken}`, 'Content-Type': 'application/json' }
+    const studentProfileResponse = await fetch(`${baseUrl}/api/users/me`, {
+      method: 'PUT',
+      headers: profileHeaders,
+      body: JSON.stringify({ name: 'Александра Тест', contact: 'test@example.com', preference: 'Гибрид' }),
+    })
+    assert.equal(studentProfileResponse.status, 200)
+    assert.deepEqual(await studentProfileResponse.json(), {
+      id: 'student-demo',
+      email: 'student@example.com',
+      name: 'Александра Тест',
+      role: 'student',
+      contact: 'test@example.com',
+      preference: 'Гибрид',
+    })
+    const savedProfileResponse = await fetch(`${baseUrl}/api/users/me`, {
+      headers: { Authorization: `Bearer ${studentToken}` },
+    })
+    assert.equal((await savedProfileResponse.json()).name, 'Александра Тест')
+    const invalidProfileResponse = await fetch(`${baseUrl}/api/users/me`, {
+      method: 'PUT',
+      headers: profileHeaders,
+      body: JSON.stringify({ name: 'А', contact: '', preference: 'Любой' }),
+    })
+    assert.equal(invalidProfileResponse.status, 400)
+
     const unauthenticatedResponse = await fetch(`${baseUrl}/api/bookings`)
     assert.equal(unauthenticatedResponse.status, 401)
+    const emptyFavoritesResponse = await fetch(`${baseUrl}/api/favorites`, {
+      headers: { Authorization: `Bearer ${studentToken}` },
+    })
+    assert.deepEqual((await emptyFavoritesResponse.json()).items, [])
+    const addFavoriteResponse = await fetch(`${baseUrl}/api/favorites/maria-smirnova`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${studentToken}` },
+    })
+    assert.equal(addFavoriteResponse.status, 204)
+    const favoritesResponse = await fetch(`${baseUrl}/api/favorites`, {
+      headers: { Authorization: `Bearer ${studentToken}` },
+    })
+    assert.deepEqual((await favoritesResponse.json()).items, ['maria-smirnova'])
 
     const bookingRequest = {
       tutorId: tutor.id,
@@ -53,6 +92,13 @@ test('полный путь заявки работает через REST API и
       slot: tutor.schedule[0],
       format: tutor.formats[0],
     }
+    const invalidBookingResponse = await fetch(`${baseUrl}/api/bookings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${studentToken}` },
+      body: JSON.stringify({ ...bookingRequest, date: '2026-02-30' }),
+    })
+    assert.equal(invalidBookingResponse.status, 400)
+
     const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${studentToken}` },
@@ -78,6 +124,16 @@ test('полный путь заявки работает через REST API и
       body: JSON.stringify({ email: 'tutor@example.com', password: 'demo1234' }),
     })
     const { token: tutorToken } = await tutorLoginResponse.json()
+    const tutorFavoritesResponse = await fetch(`${baseUrl}/api/favorites`, {
+      headers: { Authorization: `Bearer ${tutorToken}` },
+    })
+    assert.equal(tutorFavoritesResponse.status, 403)
+    const invalidSlotResponse = await fetch(`${baseUrl}/api/tutors/mine/slots`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tutorToken}` },
+      body: JSON.stringify({ date: new Date(Date.now() + 86400000).toISOString().slice(0, 10), time: '26:89' }),
+    })
+    assert.equal(invalidSlotResponse.status, 400)
     const secondBookingRequest = { ...bookingRequest, slot: tutor.schedule[1] }
     const secondBookingResponse = await fetch(`${baseUrl}/api/bookings`, {
       method: 'POST',
@@ -110,6 +166,102 @@ test('полный путь заявки работает через REST API и
     const studentBookings = await studentBookingsResponse.json()
     assert.equal(studentBookings.items.find((item) => item.id === booking.id).status, 'confirmed')
     assert.equal(studentBookings.items.find((item) => item.id === secondBooking.id).status, 'declined')
+
+    const mineResponse = await fetch(`${baseUrl}/api/tutors/mine`, {
+      headers: { Authorization: `Bearer ${tutorToken}` },
+    })
+    const mine = await mineResponse.json()
+    assert.equal(mineResponse.status, 200)
+    assert.equal(mine.id, tutor.id)
+
+    const profileUpdate = {
+      name: 'Мария Смирнова',
+      description: 'Объясняю математику спокойно и понятно, помогая ученикам уверенно достигать их учебных целей.',
+      subjects: tutor.subjects,
+      goals: tutor.goals,
+      education: tutor.education,
+      experience: tutor.experience,
+      price: tutor.price,
+      duration: tutor.duration,
+      format: tutor.formats[0],
+    }
+    const profileUpdateResponse = await fetch(`${baseUrl}/api/tutors/mine`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tutorToken}` },
+      body: JSON.stringify(profileUpdate),
+    })
+    assert.equal(profileUpdateResponse.status, 200)
+    const updatedPublicProfile = await fetch(`${baseUrl}/api/tutors/${tutor.id}`)
+    assert.equal((await updatedPublicProfile.json()).description, profileUpdate.description)
+
+    const nextDate = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+    const addSlotResponse = await fetch(`${baseUrl}/api/tutors/mine/slots`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tutorToken}` },
+      body: JSON.stringify({ date: nextDate, time: '14:30' }),
+    })
+    assert.equal(addSlotResponse.status, 201)
+    const createdSlot = await addSlotResponse.json()
+    const slotsResponse = await fetch(`${baseUrl}/api/tutors/mine`, {
+      headers: { Authorization: `Bearer ${tutorToken}` },
+    })
+    const ownedSlots = await slotsResponse.json()
+    const createdSlotRecord = ownedSlots.slots.find((slot) => slot.slot === createdSlot.slot)
+    assert.ok(createdSlotRecord)
+
+    const removeSlotResponse = await fetch(`${baseUrl}/api/tutors/mine/slots/${createdSlotRecord.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${tutorToken}` },
+    })
+    assert.equal(removeSlotResponse.status, 204)
+    const publicProfileResponse = await fetch(`${baseUrl}/api/tutors/${tutor.id}`)
+    const publicProfile = await publicProfileResponse.json()
+    assert.equal(publicProfile.schedule.includes(createdSlot.slot), false)
+
+    const registrationResponse = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Новый преподаватель',
+        email: 'new-tutor@example.com',
+        password: 'secure-demo-password',
+        role: 'tutor',
+      }),
+    })
+    const registration = await registrationResponse.json()
+    assert.equal(registrationResponse.status, 201)
+    const draftResponse = await fetch(`${baseUrl}/api/tutors/mine`, {
+      headers: { Authorization: `Bearer ${registration.token}` },
+    })
+    const draft = await draftResponse.json()
+    assert.equal(draftResponse.status, 200)
+    assert.equal(draft.isPublished, false)
+
+    const publishedProfile = await fetch(`${baseUrl}/api/tutors/mine`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${registration.token}` },
+      body: JSON.stringify({
+        name: 'Новый преподаватель',
+        description: 'Помогаю ученикам освоить предмет и уверенно достигать поставленных учебных целей.',
+        subjects: ['Физика'],
+        goals: ['Подготовка к ЕГЭ'],
+        education: 'Московский государственный университет',
+        experience: 4,
+        price: 1500,
+        duration: 60,
+        format: 'Онлайн',
+      }),
+    })
+    assert.equal(publishedProfile.status, 200)
+    assert.equal((await publishedProfile.json()).isPublished, true)
+    const publicTutorsResponse = await fetch(`${baseUrl}/api/tutors`)
+    const publicTutors = await publicTutorsResponse.json()
+    assert.equal(publicTutors.items.some((item) => item.id === draft.id), true)
+    const removeFavoriteResponse = await fetch(`${baseUrl}/api/favorites/maria-smirnova`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${studentToken}` },
+    })
+    assert.equal(removeFavoriteResponse.status, 204)
   } finally {
     await new Promise((resolve) => server.close(resolve))
     close()

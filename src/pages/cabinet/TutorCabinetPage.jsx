@@ -6,7 +6,7 @@ import { statusLabels, tutors } from '../../data/tutors.js'
 import { usePersistentState } from '../../hooks/usePersistentState.js'
 import { api } from '../../api/client.js'
 import { useApiRequest } from '../../hooks/useApiRequest.js'
-import { formatDate } from '../../utils/format.js'
+import { formatDate, formatSlot, formatSlotTime } from '../../utils/format.js'
 import styles from './CabinetPage.module.css'
 
 function TutorCabinetPage() {
@@ -14,52 +14,80 @@ function TutorCabinetPage() {
   const loadInbox = useCallback(() => api.bookings(), [])
   const { data: inboxResponse, loading: inboxLoading, error: inboxError, reload: reloadInbox } = useApiRequest(loadInbox)
   const inbox = inboxResponse?.items || []
-  const { tutorProfile, setTutorProfile, tutorSlots: slots, setTutorSlots: setSlots, tutorPhotoUrl, setTutorPhotoUrl } = useOutletContext()
-  const profile = { ...tutors[0], ...tutorProfile }
+  const loadTutor = useCallback(() => api.myTutor(), [])
+  const { data: tutorResponse, loading: profileLoading, error: profileError, reload: reloadTutor } = useApiRequest(loadTutor)
+  const { tutorPhotoUrl, setTutorPhotoUrl } = useOutletContext()
+  const profile = { ...tutors[0], ...(tutorResponse || {}) }
+  const slots = tutorResponse?.slots || []
   const [reviewReplies, setReviewReplies] = usePersistentState('tutor-review-replies', {})
   const [notice, setNotice] = useState('')
   const [photoError, setPhotoError] = useState('')
+  const [savingProfile, setSavingProfile] = useState(false)
   const tutor = profile
   const pendingCount = inbox.filter((request) => request.status === 'sent').length
+  const notify = (message, type = 'success') => setNotice({ message, type })
 
   const updateRequest = async (id, status) => {
     try {
       await api.updateBookingStatus(id, status)
       if (!await reloadInbox()) throw new Error('Статус изменён, но обновить список не удалось.')
-      setNotice(status === 'confirmed' ? 'Заявка подтверждена.' : status === 'declined' ? 'Заявка отклонена.' : 'Занятие отмечено как завершённое.')
+      notify(status === 'confirmed' ? 'Заявка подтверждена.' : status === 'declined' ? 'Заявка отклонена.' : 'Занятие отмечено как завершённое.')
     } catch (requestError) {
-      setNotice(requestError instanceof Error ? requestError.message : 'Не удалось изменить заявку.')
+      notify(requestError instanceof Error ? requestError.message : 'Не удалось изменить заявку.', 'error')
     }
   }
 
-  const addSlot = (event) => {
+  const addSlot = async (event) => {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
-    const slot = `${formData.get('date')}, ${formData.get('time')}`
-    if (!slots.includes(slot)) setSlots([...slots, slot])
-    event.currentTarget.reset()
+    try {
+      await api.addTutorSlot({
+        date: String(formData.get('date')),
+        time: String(formData.get('time')),
+      })
+      if (!await reloadTutor()) throw new Error('Слот добавлен, но обновить расписание не удалось.')
+      notify('Свободное время добавлено.')
+      event.currentTarget.reset()
+    } catch (requestError) {
+      notify(requestError instanceof Error ? requestError.message : 'Не удалось добавить слот.', 'error')
+    }
   }
 
-  const saveProfile = (event) => {
+  const removeSlot = async (id) => {
+    try {
+      await api.removeTutorSlot(id)
+      if (!await reloadTutor()) throw new Error('Слот удалён, но обновить расписание не удалось.')
+      notify('Слот удалён из расписания.')
+    } catch (requestError) {
+      notify(requestError instanceof Error ? requestError.message : 'Не удалось удалить слот.', 'error')
+    }
+  }
+
+  const saveProfile = async (event) => {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
     const subjects = String(formData.get('subjects')).split(',').map((item) => item.trim()).filter(Boolean)
     const tutorGoals = String(formData.get('goals')).split(',').map((item) => item.trim()).filter(Boolean)
-    setTutorProfile((current) => ({
-      ...current,
-      name: String(formData.get('name')).trim(),
-      description: String(formData.get('about')).trim(),
-      shortDescription: String(formData.get('about')).trim(),
-      subjects,
-      subject: subjects[0] || '',
-      goals: tutorGoals,
-      education: String(formData.get('education')).trim(),
-      experience: Number(formData.get('experience')),
-      price: Number(formData.get('price')),
-      duration: Number(formData.get('duration')),
-      formats: [String(formData.get('format'))],
-    }))
-    setNotice('Изменения профиля сохранены в этом браузере.')
+    setSavingProfile(true)
+    try {
+      await api.updateTutor({
+        name: String(formData.get('name')).trim(),
+        description: String(formData.get('about')).trim(),
+        subjects,
+        goals: tutorGoals,
+        education: String(formData.get('education')).trim(),
+        experience: Number(formData.get('experience')),
+        price: Number(formData.get('price')),
+        duration: Number(formData.get('duration')),
+        format: String(formData.get('format')),
+      })
+      if (!await reloadTutor()) throw new Error('Профиль сохранён, но обновить его данные не удалось.')
+      notify('Изменения профиля сохранены.')
+    } catch (requestError) {
+      notify(requestError instanceof Error ? requestError.message : 'Не удалось сохранить профиль.', 'error')
+    } finally {
+      setSavingProfile(false)
+    }
   }
 
   const saveReviewReply = (event, reviewId) => {
@@ -67,7 +95,7 @@ function TutorCabinetPage() {
     const reply = String(new FormData(event.currentTarget).get('reply')).trim()
     if (!reply || reviewReplies[reviewId]) return
     setReviewReplies((current) => ({ ...current, [reviewId]: reply }))
-    setNotice('Публичный ответ на отзыв сохранён.')
+    notify('Публичный ответ на отзыв сохранён.')
   }
 
   const previewPhoto = (event) => {
@@ -90,7 +118,9 @@ function TutorCabinetPage() {
       <div className="breadcrumbs"><Link to="/">Главная</Link><span>/</span><span>Кабинет преподавателя</span></div>
       <div className="cabinet-heading">
         <div><span className="eyebrow">Кабинет преподавателя</span><h1>Здравствуйте, {profile.name.split(' ')[0]} <span className="wave-emoji">✳</span></h1><p>Ваши ученики, расписание и развитие профиля — в одном месте.</p></div>
-        <Link className="button button-outline" to={`/tutors/${tutor.id}`}>Посмотреть профиль <ArrowRight size={16} /></Link>
+        {profile.isPublished
+          ? <Link className="button button-outline" to={`/tutors/${tutor.id}`}>Посмотреть профиль <ArrowRight size={16} /></Link>
+          : <span className="cabinet-count">Заполните профиль для публикации</span>}
       </div>
       <div className="cabinet-layout">
         <aside className="cabinet-nav tutor-cabinet-nav" aria-label="Разделы кабинета преподавателя">
@@ -102,7 +132,7 @@ function TutorCabinetPage() {
           <div className="tutor-mini-profile"><TutorAvatar tutor={tutor} size="small" photoUrl={tutorPhotoUrl} /><span><strong>{profile.name}</strong><small>{tutor.subject}</small></span></div>
         </aside>
         <section className="cabinet-content">
-          {notice && <div className="inline-notice" role="status"><Check size={16} /> {notice}<button type="button" aria-label="Закрыть сообщение" onClick={() => setNotice('')}><X size={15} /></button></div>}
+          {notice && <div className="inline-notice" role={notice.type === 'error' ? 'alert' : 'status'}>{notice.type === 'error' ? <X size={16} /> : <Check size={16} />} {notice.message}<button type="button" aria-label="Закрыть сообщение" onClick={() => setNotice(null)}><X size={15} /></button></div>}
           {activeTab === 'requests' && (
             <>
               <div className="cabinet-section-heading"><div><h2>Входящие заявки</h2><p>Выберите удобные занятия и подтвердите их.</p></div><span className="cabinet-count">{pendingCount} требуют ответа</span></div>
@@ -112,7 +142,7 @@ function TutorCabinetPage() {
                 {inbox.map((request) => (
                   <article className="tutor-request-card" key={request.id}>
                     <div className="student-request-person"><span className="student-initial">{request.studentName.slice(0, 1)}</span><div><strong>{request.studentName}</strong><span>Цель: {request.goal}</span></div><span className={`status-pill status-${request.status}`}>{statusLabels[request.status]}</span></div>
-                    <div className="student-booking-info"><span><CalendarDays size={15} /> {formatDate(request.date)} в {request.time}</span><span>{request.subject} · {request.format}</span></div>
+                    <div className="student-booking-info"><span><CalendarDays size={15} /> {formatDate(request.date)} в {formatSlotTime(request.time)}</span><span>{request.subject} · {request.format}</span></div>
                     <div className="request-contact">Контакт: <strong>{request.contact}</strong> <span>№ {request.id}</span></div>
                     {request.status === 'sent' && <div className="request-actions"><button className="button button-dark button-small" type="button" onClick={() => updateRequest(request.id, 'confirmed')}><Check size={14} /> Подтвердить</button><button className="button button-danger-outline button-small" type="button" onClick={() => updateRequest(request.id, 'declined')}>Отклонить</button></div>}
                     {request.status === 'confirmed' && <button className="text-link mark-complete" type="button" onClick={() => updateRequest(request.id, 'completed')}>Отметить занятие завершённым <ArrowRight size={14} /></button>}
@@ -123,14 +153,22 @@ function TutorCabinetPage() {
             </>
           )}
           {activeTab === 'schedule' && (
-            <><div className="cabinet-section-heading"><div><h2>Свободные слоты</h2><p>Время, которое ученики могут выбрать для заявки.</p></div><span className="cabinet-count">{slots.length} слота</span></div>
-              <div className="tutor-slots-list">{slots.map((slot, index) => <div className="tutor-slot-row" key={`${slot}-${index}`}><span className="slot-calendar-icon"><CalendarDays size={17} /></span><strong>{slot}</strong><span className="slot-available">Свободно</span><button type="button" aria-label={`Удалить слот ${slot}`} onClick={() => setSlots(slots.filter((_, slotIndex) => slotIndex !== index))}><X size={16} /></button></div>)}</div>
-              <form className="add-slot-form" onSubmit={addSlot}><span className="field-label">Добавить доступное время</span><div><input className="text-input" type="date" name="date" min={new Date().toISOString().slice(0, 10)} required aria-label="Дата" /><input className="text-input" type="time" name="time" required aria-label="Время" /><button className="button button-dark button-small" type="submit"><Plus size={15} /> Добавить</button></div></form>
+            <>
+              <div className="cabinet-section-heading"><div><h2>Расписание</h2><p>Управляйте временем, доступным ученикам.</p></div><span className="cabinet-count">{slots.filter((slot) => slot.available).length} свободно</span></div>
+              {profileLoading ? <div className="empty-state cabinet-empty" role="status"><h2>Загружаем расписание…</h2></div>
+                : profileError ? <div className="empty-state cabinet-empty" role="alert"><h2>Не удалось загрузить расписание</h2><p>{profileError}</p><button className="button button-dark" type="button" onClick={reloadTutor}>Повторить загрузку</button></div>
+                  : <>
+                    <div className="tutor-slots-list">{slots.map((slot) => <div className="tutor-slot-row" key={slot.id}><span className="slot-calendar-icon"><CalendarDays size={17} /></span><strong>{formatSlot(slot.slot)}</strong><span className="slot-available">{slot.available ? 'Свободно' : 'Заявка'}</span>{slot.available && <button type="button" aria-label={`Удалить слот ${slot.slot}`} onClick={() => removeSlot(slot.id)}><X size={16} /></button>}</div>)}</div>
+                    <form className="add-slot-form" onSubmit={addSlot}><span className="field-label">Добавить доступное время</span><div><input className="text-input" type="date" name="date" min={new Date().toISOString().slice(0, 10)} required aria-label="Дата" /><input className="text-input" type="time" name="time" required aria-label="Время" /><button className="button button-dark button-small" type="submit"><Plus size={15} /> Добавить</button></div></form>
+                  </>}
             </>
           )}
           {activeTab === 'profile' && (
             <><div className="cabinet-section-heading"><div><h2>Профиль преподавателя</h2><p>Покажите ученикам ваш подход и опыт.</p></div></div>
-              <form className="settings-form" onSubmit={saveProfile}>
+              {!profile.isPublished && !profileLoading && !profileError && <p className="field-hint">Профиль пока скрыт из каталога. Заполните все обязательные поля и сохраните его для публикации.</p>}
+              {profileLoading ? <div className="empty-state cabinet-empty" role="status"><h2>Загружаем профиль…</h2></div>
+                : profileError ? <div className="empty-state cabinet-empty" role="alert"><h2>Не удалось загрузить профиль</h2><p>{profileError}</p><button className="button button-dark" type="button" onClick={reloadTutor}>Повторить загрузку</button></div>
+                  : <form className="settings-form" onSubmit={saveProfile}>
                 <div className="photo-upload-row">
                   {tutorPhotoUrl ? <img className="photo-upload-preview" src={tutorPhotoUrl} alt="Предварительный просмотр фотографии профиля" /> : <TutorAvatar tutor={tutor} />}
                   <label className="photo-upload-control"><input type="file" accept="image/*" onChange={previewPhoto} /><ImagePlus size={16} /> Загрузить фотографию</label>
@@ -147,9 +185,9 @@ function TutorCabinetPage() {
                   <label className="form-field">Формат занятий<select className="text-input" name="format" defaultValue={profile.formats[0]}><option>Онлайн</option><option>Офлайн</option><option>Гибрид</option></select></label>
                 </div>
                 <div className="form-row"><label className="form-field">Стоимость за занятие, ₽<input className="text-input" name="price" type="number" min="500" step="100" defaultValue={profile.price} required /></label><label className="form-field">Длительность занятия<select className="text-input" name="duration" defaultValue={profile.duration}><option value="45">45 минут</option><option value="60">60 минут</option></select></label></div>
-                <p className="privacy-note">Изменения сохраняются только в вашем браузере и не отправляются на сервер.</p>
-                <button className="button button-dark" type="submit">Сохранить профиль <Check size={15} /></button>
-              </form>
+                <p className="privacy-note">Изменения сохраняются в базе данных платформы.</p>
+                <button className="button button-dark" type="submit" disabled={savingProfile}>{savingProfile ? 'Сохраняем…' : 'Сохранить профиль'} <Check size={15} /></button>
+              </form>}
             </>
           )}
           {activeTab === 'reviews' && (
@@ -168,7 +206,7 @@ function TutorCabinetPage() {
           )}
         </section>
       </div>
-      <p className="demo-footnote">Демонстрационный кабинет: изменения и статусы имитируются локально в браузере.</p>
+      <p className="demo-footnote">Профиль, расписание и статусы заявок синхронизируются с сервером.</p>
     </div>
   )
 }

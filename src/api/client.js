@@ -29,11 +29,35 @@ export const api = {
     method: 'POST',
     body: JSON.stringify(user),
   }),
+  me: () => request('/users/me'),
+  updateMe: (profile) => request('/users/me', {
+    method: 'PUT',
+    body: JSON.stringify(profile),
+  }),
   tutors: (params = {}) => {
     const search = new URLSearchParams(params)
     return request(`/tutors${search.size ? `?${search}` : ''}`)
   },
   tutor: (id) => request(`/tutors/${id}`),
+  myTutor: () => request('/tutors/mine'),
+  updateTutor: (profile) => request('/tutors/mine', {
+    method: 'PUT',
+    body: JSON.stringify(profile),
+  }),
+  addTutorSlot: (slot) => request('/tutors/mine/slots', {
+    method: 'POST',
+    body: JSON.stringify(slot),
+  }),
+  removeTutorSlot: (id) => request(`/tutors/mine/slots/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  }),
+  favorites: () => request('/favorites'),
+  addFavorite: (tutorId) => request(`/favorites/${encodeURIComponent(tutorId)}`, {
+    method: 'PUT',
+  }),
+  removeFavorite: (tutorId) => request(`/favorites/${encodeURIComponent(tutorId)}`, {
+    method: 'DELETE',
+  }),
   createBooking: (booking) => request('/bookings', {
     method: 'POST',
     body: JSON.stringify(booking),

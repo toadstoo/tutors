@@ -4,7 +4,7 @@ services:
       context: .
       dockerfile: Dockerfile.api
     environment:
-      JWT_SECRET: change-this-in-production
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env before starting Docker Compose}
       PORT: 3001
     volumes:
       - api-data:/app/server/data

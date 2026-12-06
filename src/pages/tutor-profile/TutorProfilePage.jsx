@@ -1,21 +1,19 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { ArrowLeft, ArrowRight, BadgeCheck, CalendarDays, Check, Clock3, MapPin, MessageCircle, Star } from 'lucide-react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import TutorAvatar from '../../components/TutorAvatar.jsx'
 import { api } from '../../api/client.js'
 import { useApiRequest } from '../../hooks/useApiRequest.js'
-import { formatPrice } from '../../utils/format.js'
+import { formatPrice, formatSlot } from '../../utils/format.js'
 import styles from './TutorProfilePage.module.css'
 import notFoundStyles from '../not-found/NotFoundPage.module.css'
 
 function TutorProfilePage() {
   const { id } = useParams()
-  const { favorites, toggleFavorite, tutorProfile, tutorSlots, tutorPhotoUrl } = useOutletContext()
+  const { favorites, toggleFavorite, tutorPhotoUrl } = useOutletContext()
   const loadTutor = useCallback(() => api.tutor(id), [id])
   const { data: selectedTutor, loading, error, reload } = useApiRequest(loadTutor)
-  const tutor = useMemo(() => selectedTutor?.id === 'maria-smirnova'
-    ? { ...selectedTutor, ...tutorProfile, schedule: tutorSlots }
-    : selectedTutor, [selectedTutor, tutorProfile, tutorSlots])
+  const tutor = selectedTutor
   const [selectedSlot, setSelectedSlot] = useState('')
   const activeSlot = tutor?.schedule.includes(selectedSlot) ? selectedSlot : tutor?.schedule[0] || ''
   const [reviewPage, setReviewPage] = useState(1)
@@ -106,7 +104,7 @@ function TutorProfilePage() {
                 aria-pressed={activeSlot === slot}
                 onClick={() => setSelectedSlot(slot)}
               >
-                <CalendarDays size={15} /> {slot}{activeSlot === slot && <Check size={15} />}
+                <CalendarDays size={15} /> {formatSlot(slot)}{activeSlot === slot && <Check size={15} />}
               </button>
             ))}
           </div> : <p className="no-slots-note">Сейчас нет свободного времени. Загляните позже.</p>}

@@ -7,7 +7,7 @@ import { statusLabels, tutors } from '../../data/tutors.js'
 import { usePersistentState } from '../../hooks/usePersistentState.js'
 import { api } from '../../api/client.js'
 import { useApiRequest } from '../../hooks/useApiRequest.js'
-import { formatDate } from '../../utils/format.js'
+import { formatDate, formatSlotTime } from '../../utils/format.js'
 import styles from './CabinetPage.module.css'
 
 const filters = ['Все', 'Отправлена', 'Подтверждена', 'Отклонена', 'Истекла', 'Завершена']
@@ -17,6 +17,9 @@ function StudentCabinetPage() {
   const loadBookings = useCallback(() => api.bookings(), [])
   const { data: bookingResponse, loading: bookingsLoading, error: bookingsError, reload: reloadBookings } = useApiRequest(loadBookings)
   const bookings = useMemo(() => bookingResponse?.items || [], [bookingResponse])
+  const loadTutors = useCallback(() => api.tutors(), [])
+  const { data: tutorResponse } = useApiRequest(loadTutors)
+  const availableTutors = tutorResponse?.items || tutors
   const [activeTab, setActiveTab] = useState('requests')
   const [activeFilter, setActiveFilter] = useState('Все')
   const [reviewFor, setReviewFor] = useState(null)
@@ -24,11 +27,16 @@ function StudentCabinetPage() {
   const [reviewRating, setReviewRating] = useState(5)
   const [reviews, setReviews] = usePersistentState('tutor-student-reviews', [])
   const [savedGoals, setSavedGoals] = usePersistentState('tutor-saved-goals', ['Подготовка к ЕГЭ', 'Разговорный английский'])
-  const [profile, setProfile] = usePersistentState('tutor-student-profile', { name: 'Александра', contact: 'alexandra@example.com', preference: 'Онлайн' })
+  const loadProfile = useCallback(() => api.me(), [])
+  const { data: profileResponse, loading: profileLoading, error: profileError, reload: reloadProfile } = useApiRequest(loadProfile)
+  const [profileOverride, setProfileOverride] = useState(null)
+  const [profileSaving, setProfileSaving] = useState(false)
+  const [profileFeedback, setProfileFeedback] = useState(null)
+  const profile = profileOverride || profileResponse || { name: 'Александра', contact: '', preference: 'Онлайн' }
   const { favorites, toggleFavorite, compareIds, toggleCompare } = useOutletContext()
 
   const filteredBookings = useMemo(() => bookings.filter((booking) => !statusByFilter[activeFilter] || booking.status === statusByFilter[activeFilter]), [activeFilter, bookings])
-  const favoriteTutors = tutors.filter((tutor) => favorites.includes(tutor.id))
+  const favoriteTutors = availableTutors.filter((tutor) => favorites.includes(tutor.id))
   const completedCount = bookings.filter((booking) => booking.status === 'completed').length
 
   const submitReview = (event) => {
@@ -39,15 +47,24 @@ function StudentCabinetPage() {
     setReviewText('')
   }
 
-  const saveProfile = (event) => {
+  const saveProfile = async (event) => {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
-    setProfile({
-      name: String(formData.get('name')).trim(),
-      contact: String(formData.get('contact')).trim(),
-      preference: String(formData.get('preference')),
-    })
-    setActiveTab('requests')
+    setProfileSaving(true)
+    setProfileFeedback('')
+    try {
+      const updatedProfile = await api.updateMe({
+        name: String(formData.get('name')).trim(),
+        contact: String(formData.get('contact')).trim(),
+        preference: String(formData.get('preference')),
+      })
+      setProfileOverride(updatedProfile)
+      setProfileFeedback({ type: 'success', message: 'Изменения сохранены.' })
+    } catch (error) {
+      setProfileFeedback({ type: 'error', message: error.message })
+    } finally {
+      setProfileSaving(false)
+    }
   }
 
   return (
@@ -82,7 +99,7 @@ function StudentCabinetPage() {
                   : filteredBookings.length ? (
                 <div className="booking-list">
                   {filteredBookings.map((booking) => {
-                    const tutor = tutors.find((item) => item.id === booking.tutorId)
+                    const tutor = availableTutors.find((item) => item.id === booking.tutorId)
                     if (!tutor) return null
                     const review = reviews.find((item) => item.bookingId === booking.id)
                     return (
@@ -91,7 +108,7 @@ function StudentCabinetPage() {
                           <div className="booking-person"><TutorAvatar tutor={tutor} size="small" /><div><strong>{tutor.name}</strong><span>{booking.subject} · {booking.goal}</span></div></div>
                           <span className={`status-pill status-${booking.status}`}>{statusLabels[booking.status]}</span>
                         </div>
-                        <div className="student-booking-info"><span><CalendarDays size={15} /> {formatDate(booking.date)} в {booking.time}</span><span><Clock3 size={15} /> {booking.format}</span></div>
+                        <div className="student-booking-info"><span><CalendarDays size={15} /> {formatDate(booking.date)} в {formatSlotTime(booking.time)}</span><span><Clock3 size={15} /> {booking.format}</span></div>
                         <div className="student-booking-bottom"><span>№ {booking.id}</span>
                           {booking.status === 'completed' && !review && <button className="text-link" type="button" onClick={() => setReviewFor(booking.id)}>Оставить отзыв <ArrowRight size={14} /></button>}
                           {review && <span className="review-pending"><Clock3 size={14} /> {review.status === 'pending' ? 'Отзыв на проверке' : 'Отзыв опубликован'}</span>}
@@ -132,12 +149,17 @@ function StudentCabinetPage() {
           )}
           {activeTab === 'settings' && (
             <><div className="cabinet-section-heading"><div><h2>Настройки профиля</h2><p>Обновите контакты и предпочтения для занятий.</p></div></div>
-              <form className="settings-form" onSubmit={saveProfile}>
-                <label className="form-field">Имя<input className="text-input" name="name" defaultValue={profile.name} required /></label>
-                <label className="form-field">Контакт для связи<input className="text-input" name="contact" defaultValue={profile.contact} required /></label>
-                <label className="form-field">Предпочтительный формат<select className="text-input" name="preference" defaultValue={profile.preference}><option>Онлайн</option><option>Офлайн</option><option>Гибрид</option></select></label>
-                <button className="button button-dark" type="submit">Сохранить изменения <Check size={16} /></button>
-              </form>
+              {profileLoading && <p role="status">Загружаем настройки профиля…</p>}
+              {profileError && <div className="api-error" role="alert">{profileError}<button type="button" onClick={reloadProfile}>Повторить</button></div>}
+              {!profileLoading && !profileError && (
+                <form className="settings-form" onSubmit={saveProfile}>
+                  <label className="form-field">Имя<input className="text-input" name="name" defaultValue={profile.name} required /></label>
+                  <label className="form-field">Контакт для связи<input className="text-input" name="contact" defaultValue={profile.contact} required /></label>
+                  <label className="form-field">Предпочтительный формат<select className="text-input" name="preference" defaultValue={profile.preference}><option>Онлайн</option><option>Офлайн</option><option>Гибрид</option></select></label>
+                  {profileFeedback && <p role={profileFeedback.type === 'error' ? 'alert' : 'status'}>{profileFeedback.message}</p>}
+                  <button className="button button-dark" type="submit" disabled={profileSaving}>{profileSaving ? 'Сохраняем…' : 'Сохранить изменения'} <Check size={16} /></button>
+                </form>
+              )}
             </>
           )}
         </section>

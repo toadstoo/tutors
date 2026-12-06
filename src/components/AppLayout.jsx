@@ -1,29 +1,49 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ArrowRight, BookOpen, Heart, Menu, X } from 'lucide-react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
+import { api } from '../api/client.js'
+import { useApiRequest } from '../hooks/useApiRequest.js'
 import { usePersistentState } from '../hooks/usePersistentState.js'
-import { initialBookings, tutors } from '../data/tutors.js'
 
 function AppLayout() {
-  const [favorites, setFavorites] = usePersistentState('tutor-favorites', [])
+  const [guestFavorites, setGuestFavorites] = usePersistentState('tutor-favorites', [])
   const [compareIds, setCompareIds] = usePersistentState('tutor-compare', [])
-  const [bookings, setBookings] = usePersistentState('tutor-bookings', initialBookings)
   const [auth, setAuth] = usePersistentState('tutor-demo-auth', { isAuthenticated: false, role: 'student', name: '' })
-  const [tutorProfile, setTutorProfile] = usePersistentState('tutor-profile', tutors[0])
-  const [tutorSlots, setTutorSlots] = usePersistentState('tutor-slots', tutors[0].schedule)
+  const canSyncFavorites = auth.isAuthenticated && auth.role === 'student'
+  const loadFavorites = useCallback(
+    () => canSyncFavorites ? api.favorites() : Promise.resolve({ items: [] }),
+    [canSyncFavorites],
+  )
+  const { data: favoriteResponse, reload: reloadFavorites } = useApiRequest(loadFavorites)
+  const favorites = canSyncFavorites ? favoriteResponse?.items || [] : guestFavorites
+  const loadTutors = useCallback(() => api.tutors(), [])
+  const { data: tutorResponse } = useApiRequest(loadTutors)
   const [tutorPhotoUrl, setTutorPhotoUrl] = useState('')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const selectedTutors = tutors.filter((tutor) => compareIds.includes(tutor.id))
+  const [favoriteError, setFavoriteError] = useState('')
+  const selectedTutors = (tutorResponse?.items || []).filter((tutor) => compareIds.includes(tutor.id))
 
   useEffect(() => {
     if (!tutorPhotoUrl) return undefined
     return () => URL.revokeObjectURL(tutorPhotoUrl)
   }, [tutorPhotoUrl])
 
-  const toggleFavorite = (id) => {
-    setFavorites((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
-    )
+  const toggleFavorite = async (id) => {
+    if (!canSyncFavorites) {
+      setGuestFavorites((current) =>
+        current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+      )
+      return
+    }
+
+    try {
+      if (favorites.includes(id)) await api.removeFavorite(id)
+      else await api.addFavorite(id)
+      if (!await reloadFavorites()) throw new Error('Изменение сохранено, но список избранного не удалось обновить.')
+      setFavoriteError('')
+    } catch (error) {
+      setFavoriteError(error instanceof Error ? error.message : 'Не удалось изменить избранное.')
+    }
   }
 
   const toggleCompare = (id) => {
@@ -80,19 +100,14 @@ function AppLayout() {
         </div>
       </header>
       <main id="main-content" className="page-main">
+        {favoriteError && <div className="inline-notice container" role="alert">{favoriteError}<button type="button" aria-label="Закрыть сообщение" onClick={() => setFavoriteError('')}><X size={15} /></button></div>}
         <Outlet context={{
           favorites,
           toggleFavorite,
           compareIds,
           toggleCompare,
-          bookings,
-          setBookings,
           auth,
           setAuth,
-          tutorProfile,
-          setTutorProfile,
-          tutorSlots,
-          setTutorSlots,
           tutorPhotoUrl,
           setTutorPhotoUrl,
         }} />

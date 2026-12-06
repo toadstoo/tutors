@@ -4,7 +4,7 @@ import { Link, useLocation, useOutletContext, useParams, useSearchParams } from 
 import { api } from '../../api/client.js'
 import TutorAvatar from '../../components/TutorAvatar.jsx'
 import { useApiRequest } from '../../hooks/useApiRequest.js'
-import { formatPrice } from '../../utils/format.js'
+import { formatDate, formatPrice, formatSlot, formatSlotTime } from '../../utils/format.js'
 import styles from './BookingPage.module.css'
 import notFoundStyles from '../not-found/NotFoundPage.module.css'
 
@@ -74,7 +74,7 @@ function BookingPage() {
         <span className="eyebrow">Заявка отправлена</span>
         <h1>Первый шаг уже сделан!</h1>
         <p>Мы сохранили заявку <strong>№ {submittedBooking.id}</strong> к преподавателю {tutor.name}. Её статус можно посмотреть в личном кабинете.</p>
-        <div className="success-summary"><TutorAvatar tutor={tutor} size="small" /><span><strong>{tutor.name}</strong><small>{submittedBooking.subject} · {submittedBooking.date} в {submittedBooking.time}</small></span><span className="status-pill status-sent">Отправлена</span></div>
+        <div className="success-summary"><TutorAvatar tutor={tutor} size="small" /><span><strong>{tutor.name}</strong><small>{submittedBooking.subject} · {formatDate(submittedBooking.date)} в {formatSlotTime(submittedBooking.time)}</small></span><span className="status-pill status-sent">Отправлена</span></div>
         <div className="success-actions"><Link className="button button-dark" to="/cabinet/student">Перейти к заявкам <ArrowRight size={16} /></Link><Link className="text-link" to="/catalog">Вернуться к поиску</Link></div>
       </div>
     )
@@ -117,7 +117,7 @@ function BookingPage() {
               </label>
               <label className="form-field">Удобное время
                 <select className="text-input" value={slot} onChange={(event) => setSlot(event.target.value)} aria-label="Выберите удобное время" required>
-                  {tutor.schedule.length ? tutor.schedule.map((item) => <option key={item} value={item}>{item}</option>) : <option value="">Нет свободных слотов</option>}
+                  {tutor.schedule.length ? tutor.schedule.map((item) => <option key={item} value={item}>{formatSlot(item)}</option>) : <option value="">Нет свободных слотов</option>}
                 </select>
               </label>
             </div>
@@ -134,7 +134,7 @@ function BookingPage() {
             <span className="eyebrow">Вы выбрали</span>
             <div className="booking-tutor-summary"><TutorAvatar tutor={tutor} /><span><strong>{tutor.name}</strong><small>{tutor.subjects.join(' · ')}</small></span></div>
             <div className="booking-aside-row"><span>Занятие</span><strong>{formatPrice(tutor.price)} ₽ / {tutor.duration} мин</strong></div>
-            <div className="booking-aside-row"><span>Время</span><strong>{activeSlot}</strong></div>
+            <div className="booking-aside-row"><span>Время</span><strong>{formatSlotTime(activeSlot)}</strong></div>
             <div className="booking-aside-divider" />
             <p className="booking-aside-reassure"><ShieldCheck size={17} /> Заявка не резервирует слот и ни к чему не обязывает. Время подтвердит преподаватель.</p>
           </div>

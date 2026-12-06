@@ -1,4 +1,4 @@
-import { run } from './db.js'
+import { all, run } from './db.js'
 import bcrypt from 'bcryptjs'
 import { tutors } from '../../src/data/tutors.js'
 
@@ -9,8 +9,13 @@ export function migrate() {
     password_hash TEXT NOT NULL,
     name TEXT NOT NULL,
     role TEXT NOT NULL CHECK(role IN ('student', 'tutor')),
+    contact TEXT NOT NULL DEFAULT '',
+    preference TEXT NOT NULL DEFAULT 'Онлайн',
     created_at TEXT NOT NULL
   )`)
+  const userColumns = all('PRAGMA table_info(users)').map((column) => column.name)
+  if (!userColumns.includes('contact')) run("ALTER TABLE users ADD COLUMN contact TEXT NOT NULL DEFAULT ''")
+  if (!userColumns.includes('preference')) run("ALTER TABLE users ADD COLUMN preference TEXT NOT NULL DEFAULT 'Онлайн'")
   run(`CREATE TABLE IF NOT EXISTS tutors (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -33,8 +38,12 @@ export function migrate() {
     description TEXT NOT NULL,
     short_description TEXT NOT NULL,
     schedule TEXT NOT NULL,
-    reviews_list TEXT NOT NULL
+    reviews_list TEXT NOT NULL,
+    is_published INTEGER NOT NULL DEFAULT 1
   )`)
+  if (!all('PRAGMA table_info(tutors)').some((column) => column.name === 'is_published')) {
+    run('ALTER TABLE tutors ADD COLUMN is_published INTEGER NOT NULL DEFAULT 1')
+  }
   run(`CREATE TABLE IF NOT EXISTS slots (
     id TEXT PRIMARY KEY,
     tutor_id TEXT NOT NULL,
@@ -42,6 +51,9 @@ export function migrate() {
     is_available INTEGER NOT NULL DEFAULT 1,
     UNIQUE(tutor_id, slot)
   )`)
+  if (!all('PRAGMA table_info(slots)').some((column) => column.name === 'is_listed')) {
+    run('ALTER TABLE slots ADD COLUMN is_listed INTEGER NOT NULL DEFAULT 1')
+  }
   run(`CREATE TABLE IF NOT EXISTS bookings (
     id TEXT PRIMARY KEY,
     tutor_id TEXT NOT NULL,
@@ -81,7 +93,10 @@ export function migrate() {
 
 function seedDemoData() {
   for (const tutor of tutors) {
-    run(`INSERT OR IGNORE INTO tutors VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+    run(`INSERT OR IGNORE INTO tutors (
+      id,name,initials,color,subject,subjects,goals,experience,rating,reviews,price,duration,
+      formats,level,languages,location,next_slot,education,description,short_description,schedule,reviews_list
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
       tutor.id,
       tutor.name,
       tutor.initials,

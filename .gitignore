@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 
 server/data/*.sqlite
+.env
+.env.*
+!.env.example
