@@ -15,7 +15,10 @@ npm run dev
 npm run lint
 npm test
 npm run build
+npm run metrics
 ```
+
+`npm run metrics` повторно собирает production-версию и измеряет FCP/LCP через Lighthouse; для запуска нужен установленный Google Chrome.
 
 ### Полный локальный запуск
 
