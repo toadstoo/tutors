@@ -383,6 +383,102 @@ app.delete('/api/favorites/:tutorId', authenticate, requireRole('student'), (req
   res.status(204).end()
 })
 
+app.get('/api/reviews/mine', authenticate, requireRole('student'), (req, res) => {
+  const items = all('SELECT id,booking_id,tutor_id,rating,text,status,created_at FROM reviews WHERE student_id = $student ORDER BY created_at DESC', {
+    $student: req.user.sub,
+  }).map((row) => ({
+    id: row.id,
+    bookingId: row.booking_id,
+    tutorId: row.tutor_id,
+    rating: row.rating,
+    text: row.text,
+    status: row.status,
+    createdAt: row.created_at,
+  }))
+  res.json({ items, total: items.length })
+})
+
+app.post('/api/reviews', authenticate, requireRole('student'), (req, res) => {
+  const schema = z.object({
+    bookingId: z.string().min(1),
+    rating: z.number().int().min(1).max(5),
+    text: z.string().trim().min(3).max(2000),
+  })
+  const parsed = schema.safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: 'Укажите оценку от 1 до 5 и текст отзыва от 3 до 2000 символов.' })
+
+  const booking = get('SELECT id,tutor_id FROM bookings WHERE id = $id AND student_id = $student AND status = $status', {
+    $id: parsed.data.bookingId,
+    $student: req.user.sub,
+    $status: 'completed',
+  })
+  if (!booking) return res.status(409).json({ error: 'Оставить отзыв можно только о завершённом занятии.' })
+  if (get('SELECT id FROM reviews WHERE booking_id = $booking', { $booking: booking.id })) {
+    return res.status(409).json({ error: 'Для этого занятия отзыв уже отправлен.' })
+  }
+
+  const review = {
+    id: crypto.randomUUID(),
+    bookingId: booking.id,
+    tutorId: booking.tutor_id,
+    rating: parsed.data.rating,
+    text: parsed.data.text,
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+  }
+  run(`INSERT INTO reviews (id,booking_id,student_id,tutor_id,rating,text,status,created_at)
+       VALUES ($id,$booking,$student,$tutor,$rating,$text,$status,$created)`, {
+    $id: review.id,
+    $booking: review.bookingId,
+    $student: req.user.sub,
+    $tutor: review.tutorId,
+    $rating: review.rating,
+    $text: review.text,
+    $status: review.status,
+    $created: review.createdAt,
+  })
+  res.status(201).json(review)
+})
+
+app.get('/api/goals/mine', authenticate, requireRole('student'), (req, res) => {
+  const items = all('SELECT id,goal,created_at FROM student_goals WHERE student_id = $student ORDER BY created_at', {
+    $student: req.user.sub,
+  }).map((row) => ({ id: row.id, goal: row.goal, createdAt: row.created_at }))
+  res.json({ items, total: items.length })
+})
+
+app.post('/api/goals', authenticate, requireRole('student'), (req, res) => {
+  const parsed = z.object({ goal: z.string().trim().min(2).max(120) }).safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: 'Цель должна содержать от 2 до 120 символов.' })
+  if (get('SELECT id FROM student_goals WHERE student_id = $student AND goal = $goal', {
+    $student: req.user.sub,
+    $goal: parsed.data.goal,
+  })) return res.status(409).json({ error: 'Такая цель уже сохранена.' })
+
+  const goal = {
+    id: crypto.randomUUID(),
+    goal: parsed.data.goal,
+    createdAt: new Date().toISOString(),
+  }
+  run('INSERT INTO student_goals (id,student_id,goal,created_at) VALUES ($id,$student,$goal,$created)', {
+    $id: goal.id,
+    $student: req.user.sub,
+    $goal: goal.goal,
+    $created: goal.createdAt,
+  })
+  res.status(201).json(goal)
+})
+
+app.delete('/api/goals/:id', authenticate, requireRole('student'), (req, res) => {
+  const goal = get('SELECT id FROM student_goals WHERE id = $id AND student_id = $student', {
+    $id: req.params.id,
+    $student: req.user.sub,
+  })
+  if (!goal) return res.status(404).json({ error: 'Сохранённая цель не найдена.' })
+  run('DELETE FROM student_goals WHERE id = $id', { $id: goal.id })
+  res.status(204).end()
+})
+
 app.post('/api/bookings', authenticate, requireRole('student'), (req, res) => {
   const schema = z.object({
     tutorId: z.string().min(1),

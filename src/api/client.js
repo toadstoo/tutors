@@ -58,6 +58,19 @@ export const api = {
   removeFavorite: (tutorId) => request(`/favorites/${encodeURIComponent(tutorId)}`, {
     method: 'DELETE',
   }),
+  reviews: () => request('/reviews/mine'),
+  createReview: (review) => request('/reviews', {
+    method: 'POST',
+    body: JSON.stringify(review),
+  }),
+  goals: () => request('/goals/mine'),
+  createGoal: (goal) => request('/goals', {
+    method: 'POST',
+    body: JSON.stringify({ goal }),
+  }),
+  deleteGoal: (id) => request(`/goals/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  }),
   createBooking: (booking) => request('/bookings', {
     method: 'POST',
     body: JSON.stringify(booking),

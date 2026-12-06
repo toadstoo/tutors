@@ -87,6 +87,14 @@ export function migrate() {
     status TEXT NOT NULL DEFAULT 'pending',
     created_at TEXT NOT NULL
   )`)
+  run('CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_booking_id ON reviews(booking_id)')
+  run(`CREATE TABLE IF NOT EXISTS student_goals (
+    id TEXT PRIMARY KEY,
+    student_id TEXT NOT NULL,
+    goal TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE(student_id, goal)
+  )`)
 
   seedDemoData()
 }

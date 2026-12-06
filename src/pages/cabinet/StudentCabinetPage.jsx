@@ -1,10 +1,9 @@
 import { useCallback, useMemo, useState } from 'react'
-import { ArrowRight, BookHeart, CalendarDays, Check, ChevronRight, Clock3, Heart, Settings2, Star } from 'lucide-react'
+import { ArrowRight, BookHeart, CalendarDays, Check, ChevronRight, Clock3, Heart, Settings2, Star, Trash2 } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router-dom'
 import TutorAvatar from '../../components/TutorAvatar.jsx'
 import TutorCard from '../../components/TutorCard.jsx'
 import { statusLabels, tutors } from '../../data/tutors.js'
-import { usePersistentState } from '../../hooks/usePersistentState.js'
 import { api } from '../../api/client.js'
 import { useApiRequest } from '../../hooks/useApiRequest.js'
 import { formatDate, formatSlotTime } from '../../utils/format.js'
@@ -25,8 +24,18 @@ function StudentCabinetPage() {
   const [reviewFor, setReviewFor] = useState(null)
   const [reviewText, setReviewText] = useState('')
   const [reviewRating, setReviewRating] = useState(5)
-  const [reviews, setReviews] = usePersistentState('tutor-student-reviews', [])
-  const [savedGoals, setSavedGoals] = usePersistentState('tutor-saved-goals', ['Подготовка к ЕГЭ', 'Разговорный английский'])
+  const loadReviews = useCallback(() => api.reviews(), [])
+  const { data: reviewResponse, loading: reviewsLoading, error: reviewsError, reload: reloadReviews } = useApiRequest(loadReviews)
+  const [reviewsOverride, setReviewsOverride] = useState(null)
+  const reviews = reviewsOverride || reviewResponse?.items || []
+  const loadGoals = useCallback(() => api.goals(), [])
+  const { data: goalResponse, loading: goalsLoading, error: goalsError, reload: reloadGoals } = useApiRequest(loadGoals)
+  const [goalsOverride, setGoalsOverride] = useState(null)
+  const savedGoals = goalsOverride || goalResponse?.items || []
+  const [goalSaving, setGoalSaving] = useState(false)
+  const [goalFeedback, setGoalFeedback] = useState(null)
+  const [reviewSaving, setReviewSaving] = useState(false)
+  const [reviewFeedback, setReviewFeedback] = useState('')
   const loadProfile = useCallback(() => api.me(), [])
   const { data: profileResponse, loading: profileLoading, error: profileError, reload: reloadProfile } = useApiRequest(loadProfile)
   const [profileOverride, setProfileOverride] = useState(null)
@@ -39,12 +48,51 @@ function StudentCabinetPage() {
   const favoriteTutors = availableTutors.filter((tutor) => favorites.includes(tutor.id))
   const completedCount = bookings.filter((booking) => booking.status === 'completed').length
 
-  const submitReview = (event) => {
+  const submitReview = async (event) => {
     event.preventDefault()
     if (!reviewFor || !reviewText.trim()) return
-    setReviews((current) => [...current, { bookingId: reviewFor, rating: reviewRating, text: reviewText.trim(), status: 'pending' }])
-    setReviewFor(null)
-    setReviewText('')
+    setReviewSaving(true)
+    setReviewFeedback('')
+    try {
+      const review = await api.createReview({ bookingId: reviewFor, rating: reviewRating, text: reviewText.trim() })
+      setReviewsOverride((current) => [...(current || reviews), review])
+      setReviewFor(null)
+      setReviewText('')
+    } catch (error) {
+      setReviewFeedback(error.message)
+      await reloadReviews()
+    } finally {
+      setReviewSaving(false)
+    }
+  }
+
+  const saveGoal = async (event) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    const goal = new FormData(form).get('goal').toString().trim()
+    if (!goal) return
+    setGoalSaving(true)
+    setGoalFeedback(null)
+    try {
+      const savedGoal = await api.createGoal(goal)
+      setGoalsOverride((current) => [...(current || savedGoals), savedGoal])
+      setGoalFeedback({ type: 'success', message: 'Цель сохранена.' })
+      form.reset()
+    } catch (error) {
+      setGoalFeedback({ type: 'error', message: error.message })
+    } finally {
+      setGoalSaving(false)
+    }
+  }
+
+  const removeGoal = async (id) => {
+    setGoalFeedback(null)
+    try {
+      await api.deleteGoal(id)
+      setGoalsOverride((current) => (current || savedGoals).filter((goal) => goal.id !== id))
+    } catch (error) {
+      setGoalFeedback({ type: 'error', message: error.message })
+    }
   }
 
   const saveProfile = async (event) => {
@@ -94,6 +142,8 @@ function StudentCabinetPage() {
               <div className="status-filters" role="group" aria-label="Фильтр заявок">
                 {filters.map((filter) => <button className={activeFilter === filter ? 'is-active' : ''} type="button" key={filter} aria-pressed={activeFilter === filter} onClick={() => setActiveFilter(filter)}>{filter}</button>)}
               </div>
+              {reviewsLoading && <p role="status">Загружаем отзывы…</p>}
+              {reviewsError && <div className="api-error" role="alert">{reviewsError}<button type="button" onClick={reloadReviews}>Повторить</button></div>}
               {bookingsLoading ? <div className="empty-state cabinet-empty" role="status"><h2>Загружаем заявки…</h2></div>
                 : bookingsError ? <div className="empty-state cabinet-empty" role="alert"><h2>Не удалось загрузить заявки</h2><p>{bookingsError}</p><button className="button button-dark" type="button" onClick={reloadBookings}>Повторить загрузку</button></div>
                   : filteredBookings.length ? (
@@ -110,7 +160,7 @@ function StudentCabinetPage() {
                         </div>
                         <div className="student-booking-info"><span><CalendarDays size={15} /> {formatDate(booking.date)} в {formatSlotTime(booking.time)}</span><span><Clock3 size={15} /> {booking.format}</span></div>
                         <div className="student-booking-bottom"><span>№ {booking.id}</span>
-                          {booking.status === 'completed' && !review && <button className="text-link" type="button" onClick={() => setReviewFor(booking.id)}>Оставить отзыв <ArrowRight size={14} /></button>}
+                          {booking.status === 'completed' && !review && !reviewsLoading && !reviewsError && <button className="text-link" type="button" onClick={() => { setReviewFeedback(''); setReviewFor(booking.id) }}>Оставить отзыв <ArrowRight size={14} /></button>}
                           {review && <span className="review-pending"><Clock3 size={14} /> {review.status === 'pending' ? 'Отзыв на проверке' : 'Отзыв опубликован'}</span>}
                           {booking.status === 'expired' && <Link className="text-link" to={`/booking/${tutor.id}`}>Подать повторно <ArrowRight size={14} /></Link>}
                         </div>
@@ -123,7 +173,8 @@ function StudentCabinetPage() {
                             <label className="field-label" htmlFor={`review-${booking.id}`}>Поделитесь впечатлением</label>
                             <textarea id={`review-${booking.id}`} className="text-input" value={reviewText} onChange={(event) => setReviewText(event.target.value)} minLength="3" required placeholder="Что вам понравилось на занятии?" />
                             <p className="privacy-note">После отправки отзыв появится в кабинете со статусом «На проверке».</p>
-                            <div className="review-form-actions"><button className="button button-dark button-small" type="submit">Отправить отзыв <ArrowRight size={14} /></button><button className="text-button" type="button" onClick={() => setReviewFor(null)}>Отмена</button></div>
+                            {reviewFeedback && <p role="alert">{reviewFeedback}</p>}
+                            <div className="review-form-actions"><button className="button button-dark button-small" type="submit" disabled={reviewSaving}>{reviewSaving ? 'Отправляем…' : 'Отправить отзыв'} <ArrowRight size={14} /></button><button className="text-button" type="button" onClick={() => setReviewFor(null)}>Отмена</button></div>
                           </form>
                         )}
                       </article>
@@ -140,11 +191,16 @@ function StudentCabinetPage() {
           )}
           {activeTab === 'goals' && (
             <><div className="cabinet-section-heading"><div><h2>Мои цели</h2><p>Сохранённые направления для быстрого повторного подбора.</p></div><Link className="button button-dark button-small" to="/wizard">Новая цель <ArrowRight size={15} /></Link></div>
-              <div className="saved-goal-list">{savedGoals.map((goal, index) => <div className="saved-goal-card" key={`${goal}-${index}`}><span className="saved-goal-symbol">{['↗', '∑', '✿'][index % 3]}</span><span><strong>{goal}</strong><small>Сохранённая цель обучения</small></span><Link to={`/catalog?q=${encodeURIComponent(goal)}`} aria-label={`Подобрать репетиторов: ${goal}`}><ChevronRight size={18} /></Link></div>)}
-                <form className="add-goal-form" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get('goal').toString().trim(); if (value && !savedGoals.includes(value)) setSavedGoals([...savedGoals, value]); event.currentTarget.reset() }}>
-                  <label className="visually-hidden" htmlFor="new-goal">Новая цель</label><input id="new-goal" name="goal" className="text-input" placeholder="Например, выучить испанский" /><button className="button button-outline button-small" type="submit">Сохранить цель <Check size={14} /></button>
+              {goalsLoading && <p role="status">Загружаем цели…</p>}
+              {goalsError && <div className="api-error" role="alert">{goalsError}<button type="button" onClick={reloadGoals}>Повторить</button></div>}
+              {!goalsLoading && !goalsError && <div className="saved-goal-list">
+                {savedGoals.map((goal, index) => <div className="saved-goal-card" key={goal.id}><span className="saved-goal-symbol">{['↗', '∑', '✿'][index % 3]}</span><span><strong>{goal.goal}</strong><small>Сохранённая цель обучения</small></span><Link to={`/catalog?q=${encodeURIComponent(goal.goal)}`} aria-label={`Подобрать репетиторов: ${goal.goal}`}><ChevronRight size={18} /></Link><button className="text-button" type="button" aria-label={`Удалить цель: ${goal.goal}`} onClick={() => removeGoal(goal.id)}><Trash2 size={16} /></button></div>)}
+                {!savedGoals.length && <div className="empty-state cabinet-empty"><h2>Пока нет сохранённых целей</h2><p>Добавьте цель, чтобы быстрее вернуться к подбору репетитора.</p></div>}
+                {goalFeedback && <p role={goalFeedback.type === 'error' ? 'alert' : 'status'}>{goalFeedback.message}</p>}
+                <form className="add-goal-form" onSubmit={saveGoal}>
+                  <label className="visually-hidden" htmlFor="new-goal">Новая цель</label><input id="new-goal" name="goal" className="text-input" maxLength="120" minLength="2" required placeholder="Например, выучить испанский" /><button className="button button-outline button-small" type="submit" disabled={goalSaving}>{goalSaving ? 'Сохраняем…' : 'Сохранить цель'} <Check size={14} /></button>
                 </form>
-              </div>
+              </div>}
             </>
           )}
           {activeTab === 'settings' && (
