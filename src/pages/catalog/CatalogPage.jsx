@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDownUp, ArrowRight, Check, ChevronDown, Heart, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import TutorAvatar from '../../components/TutorAvatar.jsx'
@@ -11,6 +11,7 @@ import { matchesText } from '../../utils/matchesText.js'
 import styles from './CatalogPage.module.css'
 
 function CatalogPage() {
+  const renderPhase = useRef('mount')
   const { slug } = useParams()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -26,6 +27,18 @@ function CatalogPage() {
   const comparedTutors = availableTutors.filter((tutor) => compareIds.includes(tutor.id))
   const pageSize = 4
   const currentPage = Math.max(1, Number(searchParams.get('page') || 1))
+
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    const metrics = window.__tutorsCatalogProfiler || { mounts: 0, updates: 0 }
+    if (renderPhase.current === 'mount') {
+      metrics.mounts += 1
+      renderPhase.current = 'update'
+    } else {
+      metrics.updates += 1
+    }
+    window.__tutorsCatalogProfiler = metrics
+  })
 
   useEffect(() => {
     const currentQuery = searchParams.get('q') || ''
