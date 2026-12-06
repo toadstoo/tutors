@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowRight, BookOpen, Heart, Menu, X } from 'lucide-react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
-import { api } from '../api/client.js'
+import { API_SESSION_EXPIRED_EVENT, api } from '../api/client.js'
 import { useApiRequest } from '../hooks/useApiRequest.js'
 import { usePersistentState } from '../hooks/usePersistentState.js'
 
@@ -20,13 +20,22 @@ function AppLayout() {
   const { data: tutorResponse } = useApiRequest(loadTutors)
   const [tutorPhotoUrl, setTutorPhotoUrl] = useState('')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [favoriteError, setFavoriteError] = useState('')
+  const [appError, setAppError] = useState('')
   const selectedTutors = (tutorResponse?.items || []).filter((tutor) => compareIds.includes(tutor.id))
 
   useEffect(() => {
     if (!tutorPhotoUrl) return undefined
     return () => URL.revokeObjectURL(tutorPhotoUrl)
   }, [tutorPhotoUrl])
+
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      setAuth({ isAuthenticated: false, role: 'student', name: '' })
+      setAppError('Срок действия сессии истёк. Войдите в аккаунт снова.')
+    }
+    window.addEventListener(API_SESSION_EXPIRED_EVENT, handleSessionExpired)
+    return () => window.removeEventListener(API_SESSION_EXPIRED_EVENT, handleSessionExpired)
+  }, [setAuth])
 
   const toggleFavorite = async (id) => {
     if (!canSyncFavorites) {
@@ -40,9 +49,9 @@ function AppLayout() {
       if (favorites.includes(id)) await api.removeFavorite(id)
       else await api.addFavorite(id)
       if (!await reloadFavorites()) throw new Error('Изменение сохранено, но список избранного не удалось обновить.')
-      setFavoriteError('')
+      setAppError('')
     } catch (error) {
-      setFavoriteError(error instanceof Error ? error.message : 'Не удалось изменить избранное.')
+      setAppError(error instanceof Error ? error.message : 'Не удалось изменить избранное.')
     }
   }
 
@@ -55,6 +64,10 @@ function AppLayout() {
   }
 
   const closeMenu = () => setMobileMenuOpen(false)
+  const updateAuth = useCallback((nextAuth) => {
+    setAuth(nextAuth)
+    if (nextAuth.isAuthenticated) setAppError('')
+  }, [setAuth])
   const logout = () => {
     window.localStorage.removeItem('tutor-api-token')
     setAuth({ isAuthenticated: false, role: 'student', name: '' })
@@ -100,14 +113,14 @@ function AppLayout() {
         </div>
       </header>
       <main id="main-content" className="page-main">
-        {favoriteError && <div className="inline-notice container" role="alert">{favoriteError}<button type="button" aria-label="Закрыть сообщение" onClick={() => setFavoriteError('')}><X size={15} /></button></div>}
+        {appError && <div className="inline-notice container" role="alert">{appError}<button type="button" aria-label="Закрыть сообщение" onClick={() => setAppError('')}><X size={15} /></button></div>}
         <Outlet context={{
           favorites,
           toggleFavorite,
           compareIds,
           toggleCompare,
           auth,
-          setAuth,
+          setAuth: updateAuth,
           tutorPhotoUrl,
           setTutorPhotoUrl,
         }} />

@@ -1,4 +1,5 @@
 const API_BASE_URL = '/api'
+export const API_SESSION_EXPIRED_EVENT = 'tutor:session-expired'
 
 async function request(path, options = {}) {
   const token = window.localStorage.getItem('tutor-api-token')
@@ -15,6 +16,16 @@ async function request(path, options = {}) {
     payload = null
   }
   if (!response.ok) {
+    const isAuthenticationRequest = path === '/auth/login' || path === '/auth/register'
+    if (
+      response.status === 401 &&
+      token &&
+      !isAuthenticationRequest &&
+      window.localStorage.getItem('tutor-api-token') === token
+    ) {
+      window.localStorage.removeItem('tutor-api-token')
+      window.dispatchEvent(new Event(API_SESSION_EXPIRED_EVENT))
+    }
     throw new Error(payload?.error || 'Не удалось получить ответ сервера.')
   }
   return payload
