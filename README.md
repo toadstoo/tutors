@@ -16,6 +16,36 @@ npm run lint
 npm run build
 ```
 
+### Полный локальный запуск
+
+```bash
+npm run dev:server
+npm run dev
+```
+
+Или две команды автоматически:
+
+```bash
+npm run dev:fullstack
+```
+
+API будет доступен на `http://localhost:3001/api`, интерфейс — на адресе Vite-сервера.
+
+Демо-пользователи:
+
+- ученик: `student@example.com` / `demo1234`
+- преподаватель: `tutor@example.com` / `demo1234`
+
+### Docker
+
+Docker требует установленного Docker Engine:
+
+```bash
+docker compose up --build
+```
+
+Интерфейс будет доступен на `http://localhost:8080`.
+
 ## Страницы
 
 - `/` — главная с поиском и популярными целями.

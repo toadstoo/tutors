@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen, Check, ShieldCheck } from 'lucide-react'
 import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
+import { api } from '../../api/client.js'
 import styles from './LoginPage.module.css'
 
 function LoginPage() {
@@ -10,16 +11,31 @@ function LoginPage() {
   const { setAuth } = useOutletContext()
   const [role, setRole] = useState(searchParams.get('role') === 'tutor' ? 'tutor' : 'student')
   const [mode, setMode] = useState('login')
+  const [submitError, setSubmitError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
-    const name = mode === 'register' ? String(formData.get('name')).trim() : role === 'tutor' ? 'Мария' : 'Александра'
-    setAuth({ isAuthenticated: true, role, name })
-    const defaultDestination = role === 'tutor' ? '/cabinet/tutor' : '/cabinet/student'
-    const requestedDestination = location.state?.from
-    const destination = requestedDestination?.startsWith(`/cabinet/${role}`) ? requestedDestination : defaultDestination
-    navigate(destination, { replace: true })
+    setSubmitError('')
+    setSubmitting(true)
+    try {
+      const email = String(formData.get('email')).trim()
+      const password = String(formData.get('password'))
+      const response = mode === 'register'
+        ? await api.register({ name: String(formData.get('name')).trim(), email, password, role })
+        : await api.login(email, password)
+      window.localStorage.setItem('tutor-api-token', response.token)
+      setAuth({ isAuthenticated: true, role: response.user.role, name: response.user.name })
+      const defaultDestination = response.user.role === 'tutor' ? '/cabinet/tutor' : '/cabinet/student'
+      const requestedDestination = location.state?.from
+      const destination = requestedDestination?.startsWith(`/cabinet/${response.user.role}`) ? requestedDestination : defaultDestination
+      navigate(destination, { replace: true })
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Не удалось выполнить вход.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -48,11 +64,14 @@ function LoginPage() {
             {mode === 'register' && <label className="form-field">Как к вам обращаться<input className="text-input" name="name" required minLength="2" placeholder="Ваше имя" autoComplete="name" /></label>}
             <label className="form-field">E-mail<input className="text-input" name="email" type="email" required placeholder="you@example.com" autoComplete="email" /></label>
             <label className="form-field">Пароль<input className="text-input" name="password" type="password" required minLength="6" placeholder="Не менее 6 символов" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
-            <button className="button button-dark button-full" type="submit">{mode === 'login' ? 'Войти в кабинет' : 'Создать аккаунт'} <ArrowRight size={16} /></button>
+            {submitError && <p className="field-error" role="alert">{submitError}</p>}
+            <button className="button button-dark button-full" type="submit" disabled={submitting}>
+              {submitting ? 'Проверяем данные…' : mode === 'login' ? 'Войти в кабинет' : 'Создать аккаунт'} <ArrowRight size={16} />
+            </button>
           </form>
-          <p className="login-demo-note"><ShieldCheck size={15} /> Демо-режим: данные формы не отправляются и не сохраняются.</p>
+          <p className="login-demo-note"><ShieldCheck size={15} /> Для демонстрации: student@example.com или tutor@example.com, пароль demo1234.</p>
           <p className="login-privacy">Продолжая, вы соглашаетесь с <a href="#privacy">условиями обработки данных</a>.</p>
-          {mode === 'login' && <p className="login-register-hint"><Check size={14} /> Для просмотра интерфейса используйте любые данные — серверной проверки нет.</p>}
+          {mode === 'login' && <p className="login-register-hint"><Check size={14} /> Данные входа проверяются сервером платформы.</p>}
         </section>
       </div>
     </div>
