@@ -29,7 +29,10 @@ function LoginPage() {
       setAuth({ isAuthenticated: true, role: response.user.role, name: response.user.name })
       const defaultDestination = response.user.role === 'tutor' ? '/cabinet/tutor' : '/cabinet/student'
       const requestedDestination = location.state?.from
-      const destination = requestedDestination?.startsWith(`/cabinet/${response.user.role}`) ? requestedDestination : defaultDestination
+      const canReturnToBooking = response.user.role === 'student' && requestedDestination?.startsWith('/booking/')
+      const destination = requestedDestination?.startsWith(`/cabinet/${response.user.role}`) || canReturnToBooking
+        ? requestedDestination
+        : defaultDestination
       navigate(destination, { replace: true })
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Не удалось выполнить вход.')

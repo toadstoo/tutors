@@ -1,38 +1,52 @@
 import { useCallback, useEffect, useState } from 'react'
 
 export function useApiRequest(request) {
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [state, setState] = useState(() => ({
+    request,
+    data: null,
+    loading: true,
+    error: '',
+  }))
 
   const execute = useCallback(async () => {
-    setLoading(true)
-    setError('')
+    setState((current) => ({ ...current, request, loading: true, error: '' }))
     try {
-      setData(await request())
+      const data = await request()
+      setState({ request, data, loading: false, error: '' })
+      return true
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Произошла ошибка загрузки.')
-    } finally {
-      setLoading(false)
+      setState({
+        request,
+        data: null,
+        loading: false,
+        error: requestError instanceof Error ? requestError.message : 'Произошла ошибка загрузки.',
+      })
+      return false
     }
   }, [request])
 
   useEffect(() => {
     let cancelled = false
-    Promise.resolve(request())
+    Promise.resolve()
+      .then(request)
       .then((response) => {
-        if (!cancelled) setData(response)
+        if (!cancelled) setState({ request, data: response, loading: false, error: '' })
       })
       .catch((requestError) => {
-        if (!cancelled) setError(requestError instanceof Error ? requestError.message : 'Произошла ошибка загрузки.')
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (!cancelled) {
+          setState({
+            request,
+            data: null,
+            loading: false,
+            error: requestError instanceof Error ? requestError.message : 'Произошла ошибка загрузки.',
+          })
+        }
       })
     return () => {
       cancelled = true
     }
   }, [request])
 
-  return { data, loading, error, reload: execute }
+  const currentState = state.request === request ? state : { data: null, loading: true, error: '' }
+  return { ...currentState, reload: execute }
 }

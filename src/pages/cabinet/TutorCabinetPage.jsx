@@ -1,21 +1,19 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { ArrowRight, CalendarDays, Check, Clock3, ImagePlus, Plus, Settings2, Star, UserRound, X } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router-dom'
 import TutorAvatar from '../../components/TutorAvatar.jsx'
 import { statusLabels, tutors } from '../../data/tutors.js'
 import { usePersistentState } from '../../hooks/usePersistentState.js'
+import { api } from '../../api/client.js'
+import { useApiRequest } from '../../hooks/useApiRequest.js'
 import { formatDate } from '../../utils/format.js'
 import styles from './CabinetPage.module.css'
 
-const defaultInbox = [
-  { id: 'TP-24025', tutorId: 'maria-smirnova', studentName: 'Никита', contact: 'nikita@example.com', subject: 'Математика', goal: 'Подготовка к ЕГЭ', date: '2026-11-27', time: '16:00', format: 'Онлайн', status: 'sent' },
-  { id: 'TP-24022', tutorId: 'maria-smirnova', studentName: 'Полина', contact: '+7 900 000-00-00', subject: 'Математика', goal: 'Олимпиадная подготовка', date: '2026-11-28', time: '18:30', format: 'Онлайн', status: 'sent' },
-  { id: 'TP-24011', tutorId: 'maria-smirnova', studentName: 'Кирилл', contact: 'kirill@example.com', subject: 'Геометрия', goal: 'Повышение успеваемости', date: '2026-11-20', time: '17:00', format: 'Офлайн', status: 'completed' },
-]
-
 function TutorCabinetPage() {
   const [activeTab, setActiveTab] = useState('requests')
-  const [inbox, setInbox] = usePersistentState('tutor-inbox', defaultInbox)
+  const loadInbox = useCallback(() => api.bookings(), [])
+  const { data: inboxResponse, loading: inboxLoading, error: inboxError, reload: reloadInbox } = useApiRequest(loadInbox)
+  const inbox = inboxResponse?.items || []
   const { tutorProfile, setTutorProfile, tutorSlots: slots, setTutorSlots: setSlots, tutorPhotoUrl, setTutorPhotoUrl } = useOutletContext()
   const profile = { ...tutors[0], ...tutorProfile }
   const [reviewReplies, setReviewReplies] = usePersistentState('tutor-review-replies', {})
@@ -24,9 +22,14 @@ function TutorCabinetPage() {
   const tutor = profile
   const pendingCount = inbox.filter((request) => request.status === 'sent').length
 
-  const updateRequest = (id, status) => {
-    setInbox((current) => current.map((request) => request.id === id ? { ...request, status } : request))
-    setNotice(status === 'confirmed' ? 'Заявка подтверждена. Слот больше не отображается как свободный.' : status === 'declined' ? 'Заявка отклонена.' : 'Занятие отмечено как завершённое.')
+  const updateRequest = async (id, status) => {
+    try {
+      await api.updateBookingStatus(id, status)
+      if (!await reloadInbox()) throw new Error('Статус изменён, но обновить список не удалось.')
+      setNotice(status === 'confirmed' ? 'Заявка подтверждена.' : status === 'declined' ? 'Заявка отклонена.' : 'Занятие отмечено как завершённое.')
+    } catch (requestError) {
+      setNotice(requestError instanceof Error ? requestError.message : 'Не удалось изменить заявку.')
+    }
   }
 
   const addSlot = (event) => {
@@ -103,7 +106,9 @@ function TutorCabinetPage() {
           {activeTab === 'requests' && (
             <>
               <div className="cabinet-section-heading"><div><h2>Входящие заявки</h2><p>Выберите удобные занятия и подтвердите их.</p></div><span className="cabinet-count">{pendingCount} требуют ответа</span></div>
-              <div className="tutor-inbox-list">
+              {inboxLoading ? <div className="empty-state cabinet-empty" role="status"><h2>Загружаем заявки…</h2></div>
+                : inboxError ? <div className="empty-state cabinet-empty" role="alert"><h2>Не удалось загрузить заявки</h2><p>{inboxError}</p><button className="button button-dark" type="button" onClick={reloadInbox}>Повторить загрузку</button></div>
+                  : inbox.length ? <div className="tutor-inbox-list">
                 {inbox.map((request) => (
                   <article className="tutor-request-card" key={request.id}>
                     <div className="student-request-person"><span className="student-initial">{request.studentName.slice(0, 1)}</span><div><strong>{request.studentName}</strong><span>Цель: {request.goal}</span></div><span className={`status-pill status-${request.status}`}>{statusLabels[request.status]}</span></div>
@@ -113,7 +118,8 @@ function TutorCabinetPage() {
                     {request.status === 'confirmed' && <button className="text-link mark-complete" type="button" onClick={() => updateRequest(request.id, 'completed')}>Отметить занятие завершённым <ArrowRight size={14} /></button>}
                   </article>
                 ))}
-              </div>
+                  </div>
+                    : <div className="empty-state cabinet-empty"><h2>Новых заявок пока нет</h2><p>Отправленные учениками заявки появятся здесь.</p></div>}
             </>
           )}
           {activeTab === 'schedule' && (

@@ -3,9 +3,11 @@ import path from 'node:path'
 import initSqlJs from 'sql.js'
 
 const dataDir = path.resolve(process.cwd(), 'server', 'data')
-const databasePath = path.join(dataDir, 'tutors.sqlite')
+const databasePath = process.env.DATABASE_PATH
+  ? path.resolve(process.env.DATABASE_PATH)
+  : path.join(dataDir, 'tutors.sqlite')
 
-fs.mkdirSync(dataDir, { recursive: true })
+fs.mkdirSync(path.dirname(databasePath), { recursive: true })
 
 const SQL = await initSqlJs({
   locateFile: (file) => path.join(process.cwd(), 'node_modules', 'sql.js', 'dist', file),

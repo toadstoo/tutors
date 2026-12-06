@@ -1,30 +1,43 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ShieldCheck } from 'lucide-react'
-import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
+import { api } from '../../api/client.js'
 import TutorAvatar from '../../components/TutorAvatar.jsx'
-import { tutors } from '../../data/tutors.js'
+import { useApiRequest } from '../../hooks/useApiRequest.js'
 import { formatPrice } from '../../utils/format.js'
 import styles from './BookingPage.module.css'
 import notFoundStyles from '../not-found/NotFoundPage.module.css'
 
 function BookingPage() {
   const { tutorId } = useParams()
-  const baseTutor = tutors.find((item) => item.id === tutorId)
-  const { bookings, setBookings, tutorSlots } = useOutletContext()
-  const tutor = baseTutor?.id === 'maria-smirnova' ? { ...baseTutor, schedule: tutorSlots } : baseTutor
+  const loadTutor = useCallback(() => api.tutor(tutorId), [tutorId])
+  const { data: tutor, loading, error: tutorError, reload } = useApiRequest(loadTutor)
+  const { auth } = useOutletContext()
+  const location = useLocation()
   const [searchParams] = useSearchParams()
-  const defaultSlot = searchParams.get('slot') || tutor?.schedule[0] || ''
-  const [slot, setSlot] = useState(defaultSlot)
+  const [slot, setSlot] = useState(searchParams.get('slot') || '')
   const [contactError, setContactError] = useState('')
+  const [submitError, setSubmitError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
   const [submittedBooking, setSubmittedBooking] = useState(null)
+  const activeSlot = tutor?.schedule.includes(slot) ? slot : tutor?.schedule[0] || ''
+
+  if (loading) {
+    return <div className={`${styles.page} container empty-state`} role="status"><h1>Загружаем форму заявки…</h1></div>
+  }
+
+  if (tutorError) {
+    return <div className={`${styles.page} container empty-state`} role="alert"><h1>Не удалось загрузить данные</h1><p>{tutorError}</p><button className="button button-dark" type="button" onClick={reload}>Повторить загрузку</button></div>
+  }
 
   if (!tutor) {
     return <div className={`${notFoundStyles.page} container`}><h1>Не удалось найти преподавателя</h1><Link className="button button-dark" to="/catalog">Вернуться в каталог <ArrowRight size={16} /></Link></div>
   }
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
     setContactError('')
+    setSubmitError('')
     const formData = new FormData(event.currentTarget)
     const contact = String(formData.get('contact') || '').trim()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact) && !/^[+()\d\s-]{7,}$/.test(contact)) {
@@ -32,20 +45,26 @@ function BookingPage() {
       return
     }
 
-    const booking = {
-      id: `TP-${24000 + bookings.length + 26}`,
-      tutorId: tutor.id,
-      studentName: String(formData.get('name')).trim(),
-      contact,
-      subject: String(formData.get('subject')),
-      goal: String(formData.get('goal')).trim(),
-      date: String(formData.get('date')),
-      time: slot.split(', ').pop() || slot,
-      format: String(formData.get('format')),
-      status: 'sent',
+    setSubmitting(true)
+    try {
+      const request = {
+        tutorId: tutor.id,
+        studentName: String(formData.get('name')).trim(),
+        contact,
+        subject: String(formData.get('subject')),
+        goal: String(formData.get('goal')).trim(),
+        date: String(formData.get('date')),
+        slot: activeSlot,
+        format: String(formData.get('format')),
+      }
+      const response = await api.createBooking(request)
+      const booking = { ...request, id: response.id, time: activeSlot, status: response.status }
+      setSubmittedBooking(booking)
+    } catch (requestError) {
+      setSubmitError(requestError instanceof Error ? requestError.message : 'Не удалось отправить заявку.')
+    } finally {
+      setSubmitting(false)
     }
-    setBookings([booking, ...bookings])
-    setSubmittedBooking(booking)
   }
 
   if (submittedBooking) {
@@ -70,6 +89,7 @@ function BookingPage() {
           <span className="eyebrow">Остался один шаг</span>
           <h1>Заявка на занятие</h1>
           <p className="booking-lead">Расскажите немного о себе — преподаватель свяжется с вами и подтвердит удобное время.</p>
+          {!auth.isAuthenticated && <p className="field-hint">Для отправки заявки <Link to="/login" state={{ from: `${location.pathname}${location.search}` }}>войдите в аккаунт ученика</Link>.</p>}
           <form className="booking-form" onSubmit={handleSubmit}>
             <div className="form-row">
               <label className="form-field">Как к вам обращаться
@@ -102,8 +122,11 @@ function BookingPage() {
               </label>
             </div>
             <label className="consent-check"><input type="checkbox" required /><span>Я согласен(на) на обработку персональных данных и принимаю <a href="#privacy-note">условия обработки</a>.</span></label>
-            <p className="privacy-note" id="privacy-note">Данные используются только для связи по вашей заявке. Это демонстрационная форма — отправка сохраняется в браузере.</p>
-            <button className="button button-dark booking-submit" type="submit" disabled={!tutor.schedule.length}>Отправить заявку <ArrowRight size={16} /></button>
+            <p className="privacy-note" id="privacy-note">Данные используются только для связи по заявке. Заявка сохраняется на сервере платформы.</p>
+            {submitError && <p className="field-error" role="alert">{submitError}</p>}
+            <button className="button button-dark booking-submit" type="submit" disabled={!tutor.schedule.length || !auth.isAuthenticated || submitting}>
+              {submitting ? 'Отправляем…' : 'Отправить заявку'} <ArrowRight size={16} />
+            </button>
           </form>
         </section>
         <aside className="booking-aside">
@@ -111,7 +134,7 @@ function BookingPage() {
             <span className="eyebrow">Вы выбрали</span>
             <div className="booking-tutor-summary"><TutorAvatar tutor={tutor} /><span><strong>{tutor.name}</strong><small>{tutor.subjects.join(' · ')}</small></span></div>
             <div className="booking-aside-row"><span>Занятие</span><strong>{formatPrice(tutor.price)} ₽ / {tutor.duration} мин</strong></div>
-            <div className="booking-aside-row"><span>Время</span><strong>{slot}</strong></div>
+            <div className="booking-aside-row"><span>Время</span><strong>{activeSlot}</strong></div>
             <div className="booking-aside-divider" />
             <p className="booking-aside-reassure"><ShieldCheck size={17} /> Заявка не резервирует слот и ни к чему не обязывает. Время подтвердит преподаватель.</p>
           </div>

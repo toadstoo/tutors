@@ -2,6 +2,7 @@ FROM node:24-alpine
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
+COPY src/data ./src/data
 COPY server ./server
 ENV NODE_ENV=production
 ENV PORT=3001

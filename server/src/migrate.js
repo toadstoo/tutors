@@ -1,5 +1,6 @@
-import { get, run } from './db.js'
+import { run } from './db.js'
 import bcrypt from 'bcryptjs'
+import { tutors } from '../../src/data/tutors.js'
 
 export function migrate() {
   run(`CREATE TABLE IF NOT EXISTS users (
@@ -60,6 +61,10 @@ export function migrate() {
     tutor_id TEXT NOT NULL,
     PRIMARY KEY(student_id, tutor_id)
   )`)
+  run(`CREATE TABLE IF NOT EXISTS tutor_accounts (
+    user_id TEXT PRIMARY KEY,
+    tutor_id TEXT NOT NULL UNIQUE
+  )`)
   run(`CREATE TABLE IF NOT EXISTS reviews (
     id TEXT PRIMARY KEY,
     booking_id TEXT NOT NULL,
@@ -75,25 +80,40 @@ export function migrate() {
 }
 
 function seedDemoData() {
-  if (get('SELECT id FROM tutors LIMIT 1')) return
+  for (const tutor of tutors) {
+    run(`INSERT OR IGNORE INTO tutors VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+      tutor.id,
+      tutor.name,
+      tutor.initials,
+      tutor.color,
+      tutor.subject,
+      JSON.stringify(tutor.subjects),
+      JSON.stringify(tutor.goals),
+      tutor.experience,
+      tutor.rating,
+      tutor.reviews,
+      tutor.price,
+      tutor.duration,
+      JSON.stringify(tutor.formats),
+      tutor.level,
+      JSON.stringify(tutor.languages),
+      tutor.location,
+      tutor.nextSlot,
+      tutor.education,
+      tutor.description,
+      tutor.shortDescription,
+      JSON.stringify(tutor.schedule),
+      JSON.stringify(tutor.reviewsList),
+    ])
 
-  const tutorRows = [
-    ['maria-smirnova', 'Мария Смирнова', 'МС', 'lavender', 'Математика', '["Математика","Алгебра","Геометрия"]', '["Подготовка к ЕГЭ","Повышение успеваемости","Олимпиадная математика"]', 8, 4.98, 124, 1800, 60, '["Онлайн","Офлайн"]', 'Школьники', '["Русский"]', 'Москва', 'Сегодня, 18:30', 'МГУ им. М. В. Ломоносова, механико-математический факультет', 'Помогаю подружиться с математикой и поступить туда, куда действительно хочется.', 'Объясняю сложное простым языком. Готовлю к ЕГЭ на 80+ баллов.', '["Сегодня, 18:30","Завтра, 16:00","Ср, 19:00"]', '[]'],
-  ]
-
-  const insertTutor = `INSERT INTO tutors VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  tutorRows.forEach((row) => run(insertTutor, row))
-
-  run(`INSERT OR IGNORE INTO slots (id, tutor_id, slot, is_available) VALUES ($id, $tutor, $slot, 1)`, {
-    $id: 'slot-maria-1',
-    $tutor: 'maria-smirnova',
-    $slot: 'Сегодня, 18:30',
-  })
-  run(`INSERT OR IGNORE INTO slots (id, tutor_id, slot, is_available) VALUES ($id, $tutor, $slot, 1)`, {
-    $id: 'slot-maria-2',
-    $tutor: 'maria-smirnova',
-    $slot: 'Завтра, 16:00',
-  })
+    tutor.schedule.forEach((slot, index) => {
+      run(`INSERT OR IGNORE INTO slots (id, tutor_id, slot, is_available) VALUES ($id, $tutor, $slot, 1)`, {
+        $id: `slot-${tutor.id}-${index + 1}`,
+        $tutor: tutor.id,
+        $slot: slot,
+      })
+    })
+  }
 
   const passwordHash = bcrypt.hashSync('demo1234', 10)
   run(`INSERT OR IGNORE INTO users (id,email,password_hash,name,role,created_at) VALUES ($id,$email,$hash,$name,$role,$created)`, {
@@ -111,5 +131,9 @@ function seedDemoData() {
     $name: 'Мария Смирнова',
     $role: 'tutor',
     $created: new Date().toISOString(),
+  })
+  run('INSERT OR IGNORE INTO tutor_accounts (user_id, tutor_id) VALUES ($user, $tutor)', {
+    $user: 'tutor-demo',
+    $tutor: 'maria-smirnova',
   })
 }

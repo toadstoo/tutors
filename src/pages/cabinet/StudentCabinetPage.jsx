@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { ArrowRight, BookHeart, CalendarDays, Check, ChevronRight, Clock3, Heart, Settings2, Star } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router-dom'
 import TutorAvatar from '../../components/TutorAvatar.jsx'
 import TutorCard from '../../components/TutorCard.jsx'
 import { statusLabels, tutors } from '../../data/tutors.js'
 import { usePersistentState } from '../../hooks/usePersistentState.js'
+import { api } from '../../api/client.js'
+import { useApiRequest } from '../../hooks/useApiRequest.js'
 import { formatDate } from '../../utils/format.js'
 import styles from './CabinetPage.module.css'
 
@@ -12,6 +14,9 @@ const filters = ['Все', 'Отправлена', 'Подтверждена', '
 const statusByFilter = { 'Отправлена': 'sent', 'Подтверждена': 'confirmed', 'Отклонена': 'declined', 'Истекла': 'expired', 'Завершена': 'completed' }
 
 function StudentCabinetPage() {
+  const loadBookings = useCallback(() => api.bookings(), [])
+  const { data: bookingResponse, loading: bookingsLoading, error: bookingsError, reload: reloadBookings } = useApiRequest(loadBookings)
+  const bookings = useMemo(() => bookingResponse?.items || [], [bookingResponse])
   const [activeTab, setActiveTab] = useState('requests')
   const [activeFilter, setActiveFilter] = useState('Все')
   const [reviewFor, setReviewFor] = useState(null)
@@ -20,7 +25,7 @@ function StudentCabinetPage() {
   const [reviews, setReviews] = usePersistentState('tutor-student-reviews', [])
   const [savedGoals, setSavedGoals] = usePersistentState('tutor-saved-goals', ['Подготовка к ЕГЭ', 'Разговорный английский'])
   const [profile, setProfile] = usePersistentState('tutor-student-profile', { name: 'Александра', contact: 'alexandra@example.com', preference: 'Онлайн' })
-  const { bookings, favorites, toggleFavorite, compareIds, toggleCompare } = useOutletContext()
+  const { favorites, toggleFavorite, compareIds, toggleCompare } = useOutletContext()
 
   const filteredBookings = useMemo(() => bookings.filter((booking) => !statusByFilter[activeFilter] || booking.status === statusByFilter[activeFilter]), [activeFilter, bookings])
   const favoriteTutors = tutors.filter((tutor) => favorites.includes(tutor.id))
@@ -72,7 +77,9 @@ function StudentCabinetPage() {
               <div className="status-filters" role="group" aria-label="Фильтр заявок">
                 {filters.map((filter) => <button className={activeFilter === filter ? 'is-active' : ''} type="button" key={filter} aria-pressed={activeFilter === filter} onClick={() => setActiveFilter(filter)}>{filter}</button>)}
               </div>
-              {filteredBookings.length ? (
+              {bookingsLoading ? <div className="empty-state cabinet-empty" role="status"><h2>Загружаем заявки…</h2></div>
+                : bookingsError ? <div className="empty-state cabinet-empty" role="alert"><h2>Не удалось загрузить заявки</h2><p>{bookingsError}</p><button className="button button-dark" type="button" onClick={reloadBookings}>Повторить загрузку</button></div>
+                  : filteredBookings.length ? (
                 <div className="booking-list">
                   {filteredBookings.map((booking) => {
                     const tutor = tutors.find((item) => item.id === booking.tutorId)

@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, BadgeCheck, CalendarDays, Check, Clock3, MapPin, MessageCircle, Star } from 'lucide-react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import TutorAvatar from '../../components/TutorAvatar.jsx'
-import { tutors } from '../../data/tutors.js'
+import { api } from '../../api/client.js'
+import { useApiRequest } from '../../hooks/useApiRequest.js'
 import { formatPrice } from '../../utils/format.js'
 import styles from './TutorProfilePage.module.css'
 import notFoundStyles from '../not-found/NotFoundPage.module.css'
@@ -10,14 +11,26 @@ import notFoundStyles from '../not-found/NotFoundPage.module.css'
 function TutorProfilePage() {
   const { id } = useParams()
   const { favorites, toggleFavorite, tutorProfile, tutorSlots, tutorPhotoUrl } = useOutletContext()
-  const selectedTutor = tutors.find((item) => item.id === id)
-  const tutor = selectedTutor?.id === 'maria-smirnova' ? { ...selectedTutor, ...tutorProfile, schedule: tutorSlots } : selectedTutor
-  const [selectedSlot, setSelectedSlot] = useState(tutor?.schedule[0] || '')
+  const loadTutor = useCallback(() => api.tutor(id), [id])
+  const { data: selectedTutor, loading, error, reload } = useApiRequest(loadTutor)
+  const tutor = useMemo(() => selectedTutor?.id === 'maria-smirnova'
+    ? { ...selectedTutor, ...tutorProfile, schedule: tutorSlots }
+    : selectedTutor, [selectedTutor, tutorProfile, tutorSlots])
+  const [selectedSlot, setSelectedSlot] = useState('')
+  const activeSlot = tutor?.schedule.includes(selectedSlot) ? selectedSlot : tutor?.schedule[0] || ''
   const [reviewPage, setReviewPage] = useState(1)
   const navigate = useNavigate()
   const reviewsPerPage = 2
   const reviewPageCount = Math.max(1, Math.ceil((tutor?.reviewsList.length || 0) / reviewsPerPage))
   const visibleReviews = tutor?.reviewsList.slice((Math.min(reviewPage, reviewPageCount) - 1) * reviewsPerPage, Math.min(reviewPage, reviewPageCount) * reviewsPerPage) || []
+
+  if (loading) {
+    return <div className={`${styles.page} container empty-state`} role="status"><h1>Загружаем профиль…</h1></div>
+  }
+
+  if (error) {
+    return <div className={`${styles.page} container empty-state`} role="alert"><h1>Не удалось загрузить профиль</h1><p>{error}</p><button className="button button-dark" type="button" onClick={reload}>Повторить загрузку</button></div>
+  }
 
   if (!tutor) {
     return (
@@ -30,7 +43,7 @@ function TutorProfilePage() {
   }
 
   const handleBooking = () => {
-    navigate(`/booking/${tutor.id}?slot=${encodeURIComponent(selectedSlot)}`)
+    navigate(`/booking/${tutor.id}?slot=${encodeURIComponent(activeSlot)}`)
   }
 
   return (
@@ -88,12 +101,12 @@ function TutorProfilePage() {
             {tutor.schedule.map((slot) => (
               <button
                 type="button"
-                className={`slot-option${selectedSlot === slot ? ' is-selected' : ''}`}
+                className={`slot-option${activeSlot === slot ? ' is-selected' : ''}`}
                 key={slot}
-                aria-pressed={selectedSlot === slot}
+                aria-pressed={activeSlot === slot}
                 onClick={() => setSelectedSlot(slot)}
               >
-                <CalendarDays size={15} /> {slot}{selectedSlot === slot && <Check size={15} />}
+                <CalendarDays size={15} /> {slot}{activeSlot === slot && <Check size={15} />}
               </button>
             ))}
           </div> : <p className="no-slots-note">Сейчас нет свободного времени. Загляните позже.</p>}

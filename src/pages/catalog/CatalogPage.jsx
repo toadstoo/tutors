@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowDownUp, ArrowRight, Check, ChevronDown, Heart, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import TutorAvatar from '../../components/TutorAvatar.jsx'
 import TutorCard from '../../components/TutorCard.jsx'
-import { goals, tutors } from '../../data/tutors.js'
+import { api } from '../../api/client.js'
+import { useApiRequest } from '../../hooks/useApiRequest.js'
+import { goals } from '../../data/tutors.js'
 import { formatPrice } from '../../utils/format.js'
 import { matchesText } from '../../utils/matchesText.js'
 import styles from './CatalogPage.module.css'
@@ -13,12 +15,15 @@ function CatalogPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const { favorites, toggleFavorite, compareIds, toggleCompare } = useOutletContext()
+  const loadTutors = useCallback(() => api.tutors(), [])
+  const { data: tutorResponse, loading, error, reload } = useApiRequest(loadTutors)
+  const availableTutors = useMemo(() => tutorResponse?.items || [], [tutorResponse])
   const slugGoal = goals.find((item) => item.slug === slug)
   const [queryText, setQueryText] = useState(searchParams.get('q') || '')
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const selectedGoal = slugGoal?.title || searchParams.get('goal') || ''
   const isFavoritesOnly = searchParams.get('favorites') === 'true'
-  const comparedTutors = tutors.filter((tutor) => compareIds.includes(tutor.id))
+  const comparedTutors = availableTutors.filter((tutor) => compareIds.includes(tutor.id))
   const pageSize = 4
   const currentPage = Math.max(1, Number(searchParams.get('page') || 1))
 
@@ -76,7 +81,7 @@ function CatalogPage() {
     const language = searchParams.get('language') || ''
     const sort = searchParams.get('sort') || 'rating'
 
-    const result = tutors.filter((tutor) => {
+    const result = availableTutors.filter((tutor) => {
       const searchable = [tutor.name, ...tutor.subjects, ...tutor.goals].join(' ')
       const hasGoal = !selectedGoal || tutor.goals.some((goal) => matchesText(goal, selectedGoal, true))
       const hasQuery = !query || matchesText(searchable, query)
@@ -98,7 +103,7 @@ function CatalogPage() {
       if (sort === 'reviews') return second.reviews - first.reviews
       return second.rating - first.rating
     })
-  }, [favorites, isFavoritesOnly, queryText, searchParams, selectedGoal])
+  }, [availableTutors, favorites, isFavoritesOnly, queryText, searchParams, selectedGoal])
 
   const title = isFavoritesOnly ? 'Избранные преподаватели' : selectedGoal ? `Репетиторы: ${selectedGoal}` : 'Найдите своего преподавателя'
   const hasFilters = Boolean(searchParams.get('subject') || searchParams.get('format') || searchParams.get('budget') || searchParams.get('rating') || searchParams.get('q') || searchParams.get('level') || searchParams.get('experience') || searchParams.get('language') || selectedGoal || isFavoritesOnly)
@@ -155,7 +160,7 @@ function CatalogPage() {
           <label className="filter-field">Предмет
             <select value={searchParams.get('subject') || ''} onChange={(event) => updateFilter('subject', event.target.value)}>
               <option value="">Любой предмет</option>
-              {Array.from(new Set(tutors.flatMap((tutor) => tutor.subjects))).sort().map((subject) => <option key={subject} value={subject}>{subject}</option>)}
+              {Array.from(new Set(availableTutors.flatMap((tutor) => tutor.subjects))).sort().map((subject) => <option key={subject} value={subject}>{subject}</option>)}
             </select>
           </label>
           <label className="filter-field">Цель обучения
@@ -187,7 +192,7 @@ function CatalogPage() {
           <label className="filter-field">Язык преподавания
             <select value={searchParams.get('language') || ''} onChange={(event) => updateFilter('language', event.target.value)}>
               <option value="">Любой язык</option>
-              {Array.from(new Set(tutors.flatMap((tutor) => tutor.languages))).sort().map((language) => <option key={language}>{language}</option>)}
+              {Array.from(new Set(availableTutors.flatMap((tutor) => tutor.languages))).sort().map((language) => <option key={language}>{language}</option>)}
             </select>
           </label>
           <fieldset className="rating-filter">
@@ -201,6 +206,9 @@ function CatalogPage() {
         </aside>
 
         <section className="catalog-results" aria-live="polite">
+          {loading && <div className="empty-state" role="status"><h2>Загружаем преподавателей…</h2><p>Это займёт несколько секунд.</p></div>}
+          {!loading && error && <div className="empty-state" role="alert"><h2>Не удалось загрузить каталог</h2><p>{error}</p><button className="button button-dark" type="button" onClick={reload}>Повторить загрузку</button></div>}
+          {!loading && !error && <>
           <div className="results-heading">
             <p><strong>{filteredTutors.length}</strong> {filteredTutors.length === 1 ? 'преподаватель найден' : filteredTutors.length >= 2 && filteredTutors.length <= 4 ? 'преподавателя найдены' : 'преподавателей найдено'}</p>
             {selectedGoal && <span className="active-filter">{selectedGoal}<button type="button" aria-label="Убрать фильтр цели" onClick={() => updateFilter('goal', '')}><X size={13} /></button></span>}
@@ -235,6 +243,7 @@ function CatalogPage() {
               <button type="button" disabled={currentPage === pageCount} onClick={() => goToPage(currentPage + 1)}>Дальше <ArrowRight size={14} /></button>
             </nav>
           )}
+          </>}
         </section>
       </div>
 

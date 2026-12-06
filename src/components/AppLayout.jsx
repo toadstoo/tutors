@@ -36,6 +36,7 @@ function AppLayout() {
 
   const closeMenu = () => setMobileMenuOpen(false)
   const logout = () => {
+    window.localStorage.removeItem('tutor-api-token')
     setAuth({ isAuthenticated: false, role: 'student', name: '' })
     closeMenu()
   }
