@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs'
 import { tutors } from '../../src/data/tutors.js'
 import { transaction } from './db.js'
 
-export async function migrate() {
+export async function migrate({ seedDemo = process.env.SEED_DEMO_DATA !== 'false' } = {}) {
   await transaction(async (db) => {
     await db.run(`CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
@@ -94,7 +94,7 @@ export async function migrate() {
     await db.run('CREATE INDEX IF NOT EXISTS idx_bookings_slot_status ON bookings(slot_id, status)')
 
     await migrateBookingSlots(db)
-    await seedDemoData(db)
+    if (seedDemo) await seedDemoData(db)
   })
 }
 

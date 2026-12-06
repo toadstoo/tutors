@@ -4,25 +4,49 @@
 
 ## Запуск
 
-```bash
-npm install
-Copy-Item .env.example .env
-```
+### Весь проект в Docker
 
-Установите Docker Engine и задайте в `.env` надёжный `PGPASSWORD` и `JWT_SECRET` длиной не менее 32 символов. Запустить базу отдельно для локальной разработки:
+Установите и запустите Docker Desktop. Если файла `.env` ещё нет, создайте его из шаблона:
 
 ```bash
-docker compose up -d db
-npm run dev:fullstack
+cp .env.example .env
 ```
 
-Для запуска всего приложения в контейнерах:
+Не выполняйте эту команду, если `.env` уже существует. В `.env` задайте `PGPASSWORD` и `JWT_SECRET` длиной не менее 32 символов, затем запустите:
 
 ```bash
 docker compose up --build
 ```
 
-Веб-интерфейс будет доступен на `http://localhost:8080`, API — на `http://localhost:3001/api`. При локальном запуске API Vite доступен на адресе, указанном в выводе `npm run dev:fullstack`.
+Сайт будет доступен на `http://localhost:8080`; API вызывается через него по адресу `http://localhost:8080/api`. API-контейнер не публикует отдельный порт на компьютере.
+
+Остановить контейнеры можно сочетанием `Ctrl+C`, а затем:
+
+```bash
+docker compose down
+```
+
+Данные Docker-базы сохраняются в томе `postgres-data` и переживают остановку контейнеров. Команда `docker compose down -v` удалит этот том вместе со всеми данными базы — используйте её только если действительно хотите сбросить Docker-базу.
+
+Docker использует отдельную PostgreSQL-базу; она не содержит автоматически данные из уже установленного на компьютере PostgreSQL. Если `SEED_DEMO_DATA=false`, новая Docker-база получит только схему, без демозаписей; чтобы создать демоданные, включите seed в `.env` перед первым запуском. В DBeaver Docker-база доступна на `localhost:5432` с параметрами из `.env`. Если порт 5432 уже занят локальным PostgreSQL, остановите его или измените проброшенный порт в `docker-compose.yml`.
+
+### Разработка с приложением на компьютере
+
+Чтобы запускать React и API локально, а PostgreSQL — в Docker:
+
+```bash
+npm install
+docker compose up -d db
+npm run dev:fullstack
+```
+
+Для этого режима в `.env` укажите `PGHOST=localhost`; сайт будет доступен по адресу Vite из вывода команды. API и интерфейс перезапускаются при изменении кода.
+
+Для просмотра логов Docker:
+
+```bash
+docker compose logs -f
+```
 
 Для проверок:
 
@@ -39,7 +63,7 @@ npm run metrics
 
 При локальном запуске с PostgreSQL в Docker подключитесь к базе так:
 
-```powershell
+```bash
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
@@ -65,6 +89,8 @@ UPDATE tutors SET price = price + 100 WHERE id = '<ID преподавателя
 
 - ученик: `student@example.com` / `demo1234`
 - преподаватель: `tutor@example.com` / `demo1234`
+
+Для ручного наполнения базы в DBeaver задайте `SEED_DEMO_DATA=false` в `.env` до запуска API. Схема и миграции продолжат выполняться, но демо-профили, слоты и аккаунты автоматически добавляться не будут. Флаг не удаляет уже существующие записи; перед очисткой сделайте резервную копию базы.
 
 ## Страницы
 

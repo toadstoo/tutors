@@ -6,6 +6,8 @@ import { tutors } from '../../src/data/tutors.js'
 test('полный путь заявки работает через REST API и защищает занятый слот', async () => {
   const schema = `test_${crypto.randomUUID().replace(/-/g, '')}`
   let adminPool
+  const previousSeedDemoData = process.env.SEED_DEMO_DATA
+  process.env.SEED_DEMO_DATA = 'true'
   if (process.env.TEST_DATABASE_URL) {
     const { Pool } = await import('pg')
     adminPool = new Pool({ connectionString: process.env.TEST_DATABASE_URL })
@@ -485,5 +487,7 @@ test('полный путь заявки работает через REST API и
     delete process.env.DATABASE_URL
     delete process.env.DB_SCHEMA
     delete process.env.DB_IN_MEMORY_TESTS
+    if (previousSeedDemoData === undefined) delete process.env.SEED_DEMO_DATA
+    else process.env.SEED_DEMO_DATA = previousSeedDemoData
   }
 })

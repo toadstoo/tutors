@@ -31,6 +31,7 @@ services:
       PGDATABASE: ${PGDATABASE:-tutors}
       PGUSER: ${PGUSER:-tutors}
       PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env before starting Docker Compose}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
     restart: unless-stopped
 
   web:
