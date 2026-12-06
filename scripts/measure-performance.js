@@ -1,6 +1,5 @@
 import { gzipSync } from 'node:zlib'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { once } from 'node:events'
@@ -10,9 +9,7 @@ import { preview } from 'vite'
 
 const routes = ['/', '/catalog']
 const sampleCount = 3
-const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tutors-metrics-'))
-const previousDatabasePath = process.env.DATABASE_PATH
-process.env.DATABASE_PATH = path.join(tempDir, 'metrics.sqlite')
+const previousMemoryTestSetting = process.env.DB_IN_MEMORY_TESTS
 const externalBaseUrl = process.env.METRICS_BASE_URL
 
 let apiServer
@@ -46,6 +43,7 @@ async function closeServer(server) {
 try {
   let baseUrl = externalBaseUrl
   if (!baseUrl) {
+    process.env.DB_IN_MEMORY_TESTS = '1'
     const { app } = await import('../server/src/index.js')
     const database = await import('../server/src/db.js')
     closeDatabase = database.close
@@ -118,8 +116,7 @@ try {
   await chrome?.kill()
   await closeServer(webServer?.httpServer)
   await closeServer(apiServer)
-  closeDatabase?.()
-  if (previousDatabasePath === undefined) delete process.env.DATABASE_PATH
-  else process.env.DATABASE_PATH = previousDatabasePath
-  fs.rmSync(tempDir, { recursive: true, force: true })
+  await closeDatabase?.()
+  if (previousMemoryTestSetting === undefined) delete process.env.DB_IN_MEMORY_TESTS
+  else process.env.DB_IN_MEMORY_TESTS = previousMemoryTestSetting
 }

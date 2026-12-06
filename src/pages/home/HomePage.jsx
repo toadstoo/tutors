@@ -3,14 +3,23 @@ import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, ChevronRight, Search, 
 import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import SectionHeading from '../../components/SectionHeading.jsx'
 import TutorCard from '../../components/TutorCard.jsx'
-import { goals, tutors } from '../../data/tutors.js'
+import { goals } from '../../data/tutors.js'
 import styles from './HomePage.module.css'
 
 function HomePage() {
   const [goal, setGoal] = useState('')
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const navigate = useNavigate()
-  const { favorites, toggleFavorite, compareIds, toggleCompare } = useOutletContext()
+  const {
+    favorites,
+    toggleFavorite,
+    compareIds,
+    toggleCompare,
+    tutors,
+    tutorsLoading,
+    tutorsError,
+    reloadTutors,
+  } = useOutletContext()
   const normalizedGoal = goal.trim().toLocaleLowerCase('ru')
   const suggestions = normalizedGoal
     ? goals.filter((item) => `${item.title} ${item.subject}`.toLocaleLowerCase('ru').includes(normalizedGoal))
@@ -126,8 +135,13 @@ function HomePage() {
             description="Опытные, внимательные и с отзывами от настоящих учеников."
             action={<Link className="text-link" to="/catalog">Все преподаватели <ArrowRight size={16} /></Link>}
           />
-          <div className="tutor-grid">
-            {tutors.slice(0, 3).map((tutor) => (
+          {tutorsLoading ? (
+            <p role="status">Загружаем преподавателей…</p>
+          ) : tutorsError ? (
+            <div className="api-error" role="alert">{tutorsError}<button type="button" onClick={reloadTutors}>Повторить</button></div>
+          ) : tutors.length ? (
+            <div className="tutor-grid">
+              {tutors.slice(0, 3).map((tutor) => (
               <TutorCard
                 key={tutor.id}
                 tutor={tutor}
@@ -136,8 +150,11 @@ function HomePage() {
                 compareIds={compareIds}
                 toggleCompare={toggleCompare}
               />
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="empty-state"><p>Пока нет опубликованных преподавателей.</p></div>
+          )}
         </div>
       </section>
 

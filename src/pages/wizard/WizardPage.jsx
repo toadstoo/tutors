@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Check, RotateCcw, Sparkles } from 'lucide-react'
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import TutorCard from '../../components/TutorCard.jsx'
 import { usePersistentState } from '../../hooks/usePersistentState.js'
-import { goals, tutors } from '../../data/tutors.js'
+import { goals } from '../../data/tutors.js'
 import { matchesText } from '../../utils/matchesText.js'
 import styles from './WizardPage.module.css'
 
@@ -16,7 +16,16 @@ function WizardPage() {
     goal: searchParams.get('goal') || '',
   })
   const [error, setError] = useState('')
-  const { favorites, toggleFavorite, compareIds, toggleCompare } = useOutletContext()
+  const {
+    favorites,
+    toggleFavorite,
+    compareIds,
+    toggleCompare,
+    tutors,
+    tutorsLoading,
+    tutorsError,
+    reloadTutors,
+  } = useOutletContext()
   const currentStep = Math.min(draft.step, 3)
   const stepIsValid = currentStep === 0
     ? Boolean(draft.goal.trim())
@@ -42,7 +51,7 @@ function WizardPage() {
       const budgetMatches = !draft.budget || tutor.price <= Number(draft.budget)
       return goalMatches && subjectMatches && formatMatches && budgetMatches
     })
-    .sort((a, b) => b.rating - a.rating), [draft])
+    .sort((a, b) => b.rating - a.rating), [draft, tutors])
 
   const updateDraft = (key, value) => {
     setDraft((current) => ({ ...current, [key]: value }))
@@ -133,7 +142,11 @@ function WizardPage() {
             <div className="wizard-results">
               <div className="wizard-result-title"><span className="result-sparkle"><Sparkles size={19} /></span><span className="eyebrow">Подбор готов</span><h2>Кажется, мы нашли пару</h2><p>Совпадения по цели «{draft.goal}» и выбранным условиям.</p></div>
               <div className="match-criteria"><span><Check size={14} /> {draft.subject}</span><span><Check size={14} /> {draft.format}</span><span><Check size={14} /> До {Number(draft.budget).toLocaleString('ru-RU')} ₽</span></div>
-              {recommendations.length ? (
+              {tutorsLoading ? (
+                <p role="status">Загружаем преподавателей…</p>
+              ) : tutorsError ? (
+                <div className="api-error" role="alert">{tutorsError}<button type="button" onClick={reloadTutors}>Повторить</button></div>
+              ) : recommendations.length ? (
                 <div className="tutor-grid wizard-tutor-grid">{recommendations.map((tutor) => <TutorCard key={tutor.id} tutor={tutor} favorites={favorites} toggleFavorite={toggleFavorite} compareIds={compareIds} toggleCompare={toggleCompare} />)}</div>
               ) : (
                 <div className="empty-state wizard-empty"><h2>Нужно чуть больше вариантов</h2><p>Попробуйте изменить формат или бюджет — возможно, так найдётся идеальное совпадение.</p><button className="button button-outline" type="button" onClick={goBack}><ArrowLeft size={15} /> Изменить условия</button></div>

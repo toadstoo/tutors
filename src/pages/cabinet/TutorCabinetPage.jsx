@@ -168,7 +168,21 @@ function TutorCabinetPage() {
               {!profile.isPublished && !profileLoading && !profileError && <p className="field-hint">Профиль пока скрыт из каталога. Заполните все обязательные поля и сохраните его для публикации.</p>}
               {profileLoading ? <div className="empty-state cabinet-empty" role="status"><h2>Загружаем профиль…</h2></div>
                 : profileError ? <div className="empty-state cabinet-empty" role="alert"><h2>Не удалось загрузить профиль</h2><p>{profileError}</p><button className="button button-dark" type="button" onClick={reloadTutor}>Повторить загрузку</button></div>
-                  : <form className="settings-form" onSubmit={saveProfile}>
+                  : <form
+                    className="settings-form"
+                    onSubmit={saveProfile}
+                    key={JSON.stringify([
+                      profile.name,
+                      profile.description,
+                      profile.subjects,
+                      profile.goals,
+                      profile.education,
+                      profile.experience,
+                      profile.formats,
+                      profile.price,
+                      profile.duration,
+                    ])}
+                  >
                 <div className="photo-upload-row">
                   {tutorPhotoUrl ? <img className="photo-upload-preview" src={tutorPhotoUrl} alt="Предварительный просмотр фотографии профиля" /> : <TutorAvatar tutor={tutor} />}
                   <label className="photo-upload-control"><input type="file" accept="image/*" onChange={previewPhoto} /><ImagePlus size={16} /> Загрузить фотографию</label>

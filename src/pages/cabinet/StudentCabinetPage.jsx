@@ -3,7 +3,7 @@ import { ArrowRight, BookHeart, CalendarDays, Check, ChevronRight, Clock3, Heart
 import { Link, useOutletContext } from 'react-router-dom'
 import TutorAvatar from '../../components/TutorAvatar.jsx'
 import TutorCard from '../../components/TutorCard.jsx'
-import { statusLabels, tutors } from '../../data/tutors.js'
+import { statusLabels } from '../../data/tutors.js'
 import { api } from '../../api/client.js'
 import { useApiRequest } from '../../hooks/useApiRequest.js'
 import { formatDate, formatSlotTime } from '../../utils/format.js'
@@ -16,9 +16,6 @@ function StudentCabinetPage() {
   const loadBookings = useCallback(() => api.bookings(), [])
   const { data: bookingResponse, loading: bookingsLoading, error: bookingsError, reload: reloadBookings } = useApiRequest(loadBookings)
   const bookings = useMemo(() => bookingResponse?.items || [], [bookingResponse])
-  const loadTutors = useCallback(() => api.tutors(), [])
-  const { data: tutorResponse } = useApiRequest(loadTutors)
-  const availableTutors = tutorResponse?.items || tutors
   const [activeTab, setActiveTab] = useState('requests')
   const [activeFilter, setActiveFilter] = useState('Все')
   const [reviewFor, setReviewFor] = useState(null)
@@ -26,23 +23,20 @@ function StudentCabinetPage() {
   const [reviewRating, setReviewRating] = useState(5)
   const loadReviews = useCallback(() => api.reviews(), [])
   const { data: reviewResponse, loading: reviewsLoading, error: reviewsError, reload: reloadReviews } = useApiRequest(loadReviews)
-  const [reviewsOverride, setReviewsOverride] = useState(null)
-  const reviews = reviewsOverride || reviewResponse?.items || []
+  const reviews = reviewResponse?.items || []
   const loadGoals = useCallback(() => api.goals(), [])
   const { data: goalResponse, loading: goalsLoading, error: goalsError, reload: reloadGoals } = useApiRequest(loadGoals)
-  const [goalsOverride, setGoalsOverride] = useState(null)
-  const savedGoals = goalsOverride || goalResponse?.items || []
+  const savedGoals = goalResponse?.items || []
   const [goalSaving, setGoalSaving] = useState(false)
   const [goalFeedback, setGoalFeedback] = useState(null)
   const [reviewSaving, setReviewSaving] = useState(false)
   const [reviewFeedback, setReviewFeedback] = useState('')
   const loadProfile = useCallback(() => api.me(), [])
   const { data: profileResponse, loading: profileLoading, error: profileError, reload: reloadProfile } = useApiRequest(loadProfile)
-  const [profileOverride, setProfileOverride] = useState(null)
   const [profileSaving, setProfileSaving] = useState(false)
   const [profileFeedback, setProfileFeedback] = useState(null)
-  const profile = profileOverride || profileResponse || { name: 'Александра', contact: '', preference: 'Онлайн' }
-  const { favorites, toggleFavorite, compareIds, toggleCompare } = useOutletContext()
+  const profile = profileResponse || { name: 'Александра', contact: '', preference: 'Онлайн' }
+  const { favorites, toggleFavorite, compareIds, toggleCompare, tutors: availableTutors = [] } = useOutletContext()
 
   const filteredBookings = useMemo(() => bookings.filter((booking) => !statusByFilter[activeFilter] || booking.status === statusByFilter[activeFilter]), [activeFilter, bookings])
   const favoriteTutors = availableTutors.filter((tutor) => favorites.includes(tutor.id))
@@ -54,10 +48,10 @@ function StudentCabinetPage() {
     setReviewSaving(true)
     setReviewFeedback('')
     try {
-      const review = await api.createReview({ bookingId: reviewFor, rating: reviewRating, text: reviewText.trim() })
-      setReviewsOverride((current) => [...(current || reviews), review])
+      await api.createReview({ bookingId: reviewFor, rating: reviewRating, text: reviewText.trim() })
       setReviewFor(null)
       setReviewText('')
+      if (!await reloadReviews()) setReviewFeedback('Отзыв отправлен, но обновить список отзывов не удалось.')
     } catch (error) {
       setReviewFeedback(error.message)
       await reloadReviews()
@@ -74,9 +68,12 @@ function StudentCabinetPage() {
     setGoalSaving(true)
     setGoalFeedback(null)
     try {
-      const savedGoal = await api.createGoal(goal)
-      setGoalsOverride((current) => [...(current || savedGoals), savedGoal])
-      setGoalFeedback({ type: 'success', message: 'Цель сохранена.' })
+      await api.createGoal(goal)
+      const refreshed = await reloadGoals()
+      setGoalFeedback({
+        type: refreshed ? 'success' : 'error',
+        message: refreshed ? 'Цель сохранена.' : 'Цель сохранена, но обновить список не удалось.',
+      })
       form.reset()
     } catch (error) {
       setGoalFeedback({ type: 'error', message: error.message })
@@ -89,7 +86,7 @@ function StudentCabinetPage() {
     setGoalFeedback(null)
     try {
       await api.deleteGoal(id)
-      setGoalsOverride((current) => (current || savedGoals).filter((goal) => goal.id !== id))
+      if (!await reloadGoals()) throw new Error('Цель удалена, но обновить список не удалось.')
     } catch (error) {
       setGoalFeedback({ type: 'error', message: error.message })
     }
@@ -101,13 +98,16 @@ function StudentCabinetPage() {
     setProfileSaving(true)
     setProfileFeedback('')
     try {
-      const updatedProfile = await api.updateMe({
+      await api.updateMe({
         name: String(formData.get('name')).trim(),
         contact: String(formData.get('contact')).trim(),
         preference: String(formData.get('preference')),
       })
-      setProfileOverride(updatedProfile)
-      setProfileFeedback({ type: 'success', message: 'Изменения сохранены.' })
+      const refreshed = await reloadProfile()
+      setProfileFeedback({
+        type: refreshed ? 'success' : 'error',
+        message: refreshed ? 'Изменения сохранены.' : 'Изменения сохранены, но обновить профиль не удалось.',
+      })
     } catch (error) {
       setProfileFeedback({ type: 'error', message: error.message })
     } finally {
@@ -144,6 +144,7 @@ function StudentCabinetPage() {
               </div>
               {reviewsLoading && <p role="status">Загружаем отзывы…</p>}
               {reviewsError && <div className="api-error" role="alert">{reviewsError}<button type="button" onClick={reloadReviews}>Повторить</button></div>}
+              {reviewFeedback && <p role="alert">{reviewFeedback}</p>}
               {bookingsLoading ? <div className="empty-state cabinet-empty" role="status"><h2>Загружаем заявки…</h2></div>
                 : bookingsError ? <div className="empty-state cabinet-empty" role="alert"><h2>Не удалось загрузить заявки</h2><p>{bookingsError}</p><button className="button button-dark" type="button" onClick={reloadBookings}>Повторить загрузку</button></div>
                   : filteredBookings.length ? (
@@ -208,7 +209,7 @@ function StudentCabinetPage() {
               {profileLoading && <p role="status">Загружаем настройки профиля…</p>}
               {profileError && <div className="api-error" role="alert">{profileError}<button type="button" onClick={reloadProfile}>Повторить</button></div>}
               {!profileLoading && !profileError && (
-                <form className="settings-form" onSubmit={saveProfile}>
+                <form className="settings-form" onSubmit={saveProfile} key={JSON.stringify([profile.name, profile.contact, profile.preference])}>
                   <label className="form-field">Имя<input className="text-input" name="name" defaultValue={profile.name} required /></label>
                   <label className="form-field">Контакт для связи<input className="text-input" name="contact" defaultValue={profile.contact} required /></label>
                   <label className="form-field">Предпочтительный формат<select className="text-input" name="preference" defaultValue={profile.preference}><option>Онлайн</option><option>Офлайн</option><option>Гибрид</option></select></label>

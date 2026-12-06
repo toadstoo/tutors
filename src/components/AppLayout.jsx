@@ -17,11 +17,17 @@ function AppLayout() {
   const { data: favoriteResponse, reload: reloadFavorites } = useApiRequest(loadFavorites)
   const favorites = canSyncFavorites ? favoriteResponse?.items || [] : guestFavorites
   const loadTutors = useCallback(() => api.tutors(), [])
-  const { data: tutorResponse } = useApiRequest(loadTutors)
+  const {
+    data: tutorResponse,
+    loading: tutorsLoading,
+    error: tutorsError,
+    reload: reloadTutors,
+  } = useApiRequest(loadTutors)
+  const tutors = tutorResponse?.items || []
   const [tutorPhotoUrl, setTutorPhotoUrl] = useState('')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [appError, setAppError] = useState('')
-  const selectedTutors = (tutorResponse?.items || []).filter((tutor) => compareIds.includes(tutor.id))
+  const selectedTutors = tutors.filter((tutor) => compareIds.includes(tutor.id))
 
   useEffect(() => {
     if (!tutorPhotoUrl) return undefined
@@ -119,6 +125,10 @@ function AppLayout() {
           toggleFavorite,
           compareIds,
           toggleCompare,
+          tutors,
+          tutorsLoading,
+          tutorsError,
+          reloadTutors,
           auth,
           setAuth: updateAuth,
           tutorPhotoUrl,

@@ -1,3 +1,4 @@
+import 'dotenv/config'
 import crypto from 'node:crypto'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -6,7 +7,7 @@ import cors from 'cors'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { z } from 'zod'
-import { all, get, run } from './db.js'
+import { all, get, run, transaction } from './db.js'
 import { migrate } from './migrate.js'
 
 const app = express()
@@ -19,8 +20,6 @@ const jwtSecret = process.env.JWT_SECRET || 'local-development-secret-do-not-use
 app.use(cors({ origin: true, credentials: true }))
 app.use(express.json({ limit: '1mb' }))
 
-migrate()
-
 function parseJson(value, fallback) {
   try {
     return JSON.parse(value)
@@ -29,10 +28,10 @@ function parseJson(value, fallback) {
   }
 }
 
-function mapTutor(row) {
-  const schedule = all('SELECT slot FROM slots WHERE tutor_id = $tutor AND is_available = 1 AND is_listed = 1 ORDER BY id', {
+async function mapTutor(row) {
+  const schedule = (await all('SELECT slot FROM slots WHERE tutor_id = $tutor AND is_available = TRUE AND is_listed = TRUE ORDER BY id', {
     $tutor: row.id,
-  }).map((slot) => slot.slot)
+  })).map((slot) => slot.slot)
   return {
     id: row.id,
     name: row.name,
@@ -120,11 +119,12 @@ function requireRole(role) {
   }
 }
 
-app.get('/api/health', (_req, res) => {
+app.get('/api/health', async (_req, res) => {
+  await get('SELECT 1 AS connected')
   res.json({ status: 'ok', timestamp: new Date().toISOString() })
 })
 
-app.post('/api/auth/register', (req, res) => {
+app.post('/api/auth/register', async (req, res) => {
   const schema = z.object({
     name: z.string().trim().min(2),
     email: z.email(),
@@ -134,46 +134,50 @@ app.post('/api/auth/register', (req, res) => {
   const parsed = schema.safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: 'Проверьте данные регистрации.', details: parsed.error.flatten() })
 
-  const existing = get('SELECT id FROM users WHERE email = $email', { $email: parsed.data.email.toLowerCase() })
-  if (existing) return res.status(409).json({ error: 'Пользователь с таким email уже существует.' })
-
   const id = crypto.randomUUID()
   const createdAt = new Date().toISOString()
-  run(`INSERT INTO users (id,email,password_hash,name,role,created_at)
-       VALUES ($id,$email,$hash,$name,$role,$created)`, {
-    $id: id,
-    $email: parsed.data.email.toLowerCase(),
-    $hash: bcrypt.hashSync(parsed.data.password, 10),
-    $name: parsed.data.name,
-    $role: parsed.data.role,
-    $created: createdAt,
+  const createdUser = await transaction(async (db) => {
+    const user = await db.get(`INSERT INTO users (id,email,password_hash,name,role,created_at)
+      VALUES ($id,$email,$hash,$name,$role,$created) ON CONFLICT (email) DO NOTHING RETURNING id`, {
+      $id: id,
+      $email: parsed.data.email.toLowerCase(),
+      $hash: bcrypt.hashSync(parsed.data.password, 10),
+      $name: parsed.data.name,
+      $role: parsed.data.role,
+      $created: createdAt,
+    })
+    if (!user || user.id !== id) return null
+
+    if (parsed.data.role === 'tutor') {
+      const tutorId = `tutor-${id}`
+      const initials = parsed.data.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toLocaleUpperCase('ru')
+      await db.run(`INSERT INTO tutors (
+        id,name,initials,color,subject,subjects,goals,experience,rating,reviews,price,duration,
+        formats,level,languages,location,next_slot,education,description,short_description,schedule,reviews_list,is_published
+      ) VALUES (
+        $id,$name,$initials,'mint','','[]','[]',0,0,0,500,60,
+        '["Онлайн"]','Школьники','["Русский"]','Россия','','','','','[]','[]',FALSE
+      )`, {
+        $id: tutorId,
+        $name: parsed.data.name,
+        $initials: initials,
+      })
+      await db.run('INSERT INTO tutor_accounts (user_id,tutor_id) VALUES ($user,$tutor)', {
+        $user: id,
+        $tutor: tutorId,
+      })
+    }
+
+    return user
   })
 
-  if (parsed.data.role === 'tutor') {
-    const tutorId = `tutor-${id}`
-    const initials = parsed.data.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toLocaleUpperCase('ru')
-    run(`INSERT INTO tutors (
-      id,name,initials,color,subject,subjects,goals,experience,rating,reviews,price,duration,
-      formats,level,languages,location,next_slot,education,description,short_description,schedule,reviews_list,is_published
-    ) VALUES (
-      $id,$name,$initials,'mint','','[]','[]',0,0,0,500,60,
-      '["Онлайн"]','Школьники','["Русский"]','Россия','','','','','[]','[]',0
-    )`, {
-      $id: tutorId,
-      $name: parsed.data.name,
-      $initials: initials,
-    })
-    run('INSERT INTO tutor_accounts (user_id,tutor_id) VALUES ($user,$tutor)', {
-      $user: id,
-      $tutor: tutorId,
-    })
-  }
+  if (!createdUser) return res.status(409).json({ error: 'Пользователь с таким email уже существует.' })
 
   const token = jwt.sign({ sub: id, role: parsed.data.role, name: parsed.data.name }, jwtSecret, { expiresIn: '7d' })
   return res.status(201).json({ token, user: { id, name: parsed.data.name, role: parsed.data.role } })
 })
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   const schema = z.object({
     email: z.email(),
     password: z.string().min(1),
@@ -181,7 +185,7 @@ app.post('/api/auth/login', (req, res) => {
   const parsed = schema.safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: 'Введите корректный email и пароль.' })
 
-  const user = get('SELECT * FROM users WHERE email = $email', { $email: parsed.data.email.toLowerCase() })
+  const user = await get('SELECT * FROM users WHERE email = $email', { $email: parsed.data.email.toLowerCase() })
   if (!user || !bcrypt.compareSync(parsed.data.password, user.password_hash)) {
     return res.status(401).json({ error: 'Неверный email или пароль.' })
   }
@@ -190,15 +194,15 @@ app.post('/api/auth/login', (req, res) => {
   return res.json({ token, user: { id: user.id, name: user.name, role: user.role } })
 })
 
-app.get('/api/users/me', authenticate, (req, res) => {
-  const user = get('SELECT id,email,name,role,contact,preference FROM users WHERE id = $id', {
+app.get('/api/users/me', authenticate, async (req, res) => {
+  const user = await get('SELECT id,email,name,role,contact,preference FROM users WHERE id = $id', {
     $id: req.user.sub,
   })
   if (!user) return res.status(404).json({ error: 'Пользователь не найден.' })
   res.json(user)
 })
 
-app.put('/api/users/me', authenticate, (req, res) => {
+app.put('/api/users/me', authenticate, async (req, res) => {
   const schema = z.object({
     name: z.string().trim().min(2),
     contact: z.string().trim().max(200),
@@ -206,19 +210,19 @@ app.put('/api/users/me', authenticate, (req, res) => {
   })
   const parsed = schema.safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: 'Проверьте данные профиля.', details: parsed.error.flatten() })
-  run('UPDATE users SET name=$name,contact=$contact,preference=$preference WHERE id=$id', {
+  await run('UPDATE users SET name=$name,contact=$contact,preference=$preference WHERE id=$id', {
     $name: parsed.data.name,
     $contact: parsed.data.contact,
     $preference: parsed.data.preference,
     $id: req.user.sub,
   })
-  const user = get('SELECT id,email,name,role,contact,preference FROM users WHERE id = $id', {
+  const user = await get('SELECT id,email,name,role,contact,preference FROM users WHERE id = $id', {
     $id: req.user.sub,
   })
   res.json(user)
 })
 
-app.get('/api/tutors', (req, res) => {
+app.get('/api/tutors', async (req, res) => {
   const query = String(req.query.q || '').trim().toLowerCase()
   const subject = String(req.query.subject || '')
   const goal = String(req.query.goal || '')
@@ -229,8 +233,9 @@ app.get('/api/tutors', (req, res) => {
   const rating = Number(req.query.rating || 0)
   const experience = Number(req.query.experience || 0)
   const sort = String(req.query.sort || 'rating')
-  const rows = all('SELECT * FROM tutors WHERE is_published = 1').map(mapTutor)
-  const result = rows.filter((tutor) => {
+  const rows = await all('SELECT * FROM tutors WHERE is_published = TRUE')
+  const tutorsWithSchedule = await Promise.all(rows.map(mapTutor))
+  const result = tutorsWithSchedule.filter((tutor) => {
     const searchable = [tutor.name, ...tutor.subjects, ...tutor.goals].join(' ').toLowerCase()
     return (!query || searchable.includes(query))
       && (!subject || tutor.subjects.includes(subject))
@@ -254,22 +259,22 @@ app.get('/api/tutors', (req, res) => {
   res.json({ items: result, total: result.length })
 })
 
-app.get('/api/tutors/mine', authenticate, requireRole('tutor'), (req, res) => {
-  const account = get('SELECT tutor_id FROM tutor_accounts WHERE user_id = $user', { $user: req.user.sub })
+app.get('/api/tutors/mine', authenticate, requireRole('tutor'), async (req, res) => {
+  const account = await get('SELECT tutor_id FROM tutor_accounts WHERE user_id = $user', { $user: req.user.sub })
   if (!account) return res.status(404).json({ error: 'К аккаунту не привязан профиль преподавателя.' })
-  const tutor = get('SELECT * FROM tutors WHERE id = $id', { $id: account.tutor_id })
+  const tutor = await get('SELECT * FROM tutors WHERE id = $id', { $id: account.tutor_id })
   if (!tutor) return res.status(404).json({ error: 'Профиль преподавателя не найден.' })
-  const slots = all('SELECT id, slot, is_available, is_listed FROM slots WHERE tutor_id = $tutor AND is_listed = 1 ORDER BY id', {
+  const slots = (await all('SELECT id, slot, is_available, is_listed FROM slots WHERE tutor_id = $tutor AND is_listed = TRUE ORDER BY id', {
     $tutor: account.tutor_id,
-  }).map((slot) => ({
+  })).map((slot) => ({
     id: slot.id,
     slot: slot.slot,
     available: Boolean(slot.is_available),
   }))
-  res.json({ ...mapTutor(tutor), slots })
+  res.json({ ...(await mapTutor(tutor)), slots })
 })
 
-app.put('/api/tutors/mine', authenticate, requireRole('tutor'), (req, res) => {
+app.put('/api/tutors/mine', authenticate, requireRole('tutor'), async (req, res) => {
   const schema = z.object({
     name: z.string().trim().min(2),
     description: z.string().trim().min(20),
@@ -283,13 +288,13 @@ app.put('/api/tutors/mine', authenticate, requireRole('tutor'), (req, res) => {
   })
   const parsed = schema.safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: 'Проверьте данные профиля.', details: parsed.error.flatten() })
-  const account = get('SELECT tutor_id FROM tutor_accounts WHERE user_id = $user', { $user: req.user.sub })
+  const account = await get('SELECT tutor_id FROM tutor_accounts WHERE user_id = $user', { $user: req.user.sub })
   if (!account) return res.status(404).json({ error: 'К аккаунту не привязан профиль преподавателя.' })
   const initials = parsed.data.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toLocaleUpperCase('ru')
-  run(`UPDATE tutors SET
+  await run(`UPDATE tutors SET
     name=$name, initials=$initials, subject=$subject, subjects=$subjects, goals=$goals,
     description=$description, short_description=$description, education=$education,
-    experience=$experience, price=$price, duration=$duration, formats=$formats, is_published=1
+    experience=$experience, price=$price, duration=$duration, formats=$formats, is_published=TRUE
     WHERE id=$id`, {
     $name: parsed.data.name,
     $initials: initials,
@@ -304,10 +309,10 @@ app.put('/api/tutors/mine', authenticate, requireRole('tutor'), (req, res) => {
     $formats: JSON.stringify([parsed.data.format]),
     $id: account.tutor_id,
   })
-  res.json(mapTutor(get('SELECT * FROM tutors WHERE id = $id', { $id: account.tutor_id })))
+  res.json(await mapTutor(await get('SELECT * FROM tutors WHERE id = $id', { $id: account.tutor_id })))
 })
 
-app.post('/api/tutors/mine/slots', authenticate, requireRole('tutor'), (req, res) => {
+app.post('/api/tutors/mine/slots', authenticate, requireRole('tutor'), async (req, res) => {
   const schema = z.object({
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     time: z.string().regex(/^\d{2}:\d{2}$/),
@@ -318,75 +323,90 @@ app.post('/api/tutors/mine/slots', authenticate, requireRole('tutor'), (req, res
   if (!requestedDate || isPastDate(requestedDate) || !isValidTime(parsed.data.time)) {
     return res.status(400).json({ error: 'Укажите корректные дату и время, не относящиеся к прошлому.' })
   }
-  const account = get('SELECT tutor_id FROM tutor_accounts WHERE user_id = $user', { $user: req.user.sub })
+  const account = await get('SELECT tutor_id FROM tutor_accounts WHERE user_id = $user', { $user: req.user.sub })
   if (!account) return res.status(404).json({ error: 'К аккаунту не привязан профиль преподавателя.' })
   const slot = `${parsed.data.date}, ${parsed.data.time}`
-  const existing = get('SELECT id, is_available FROM slots WHERE tutor_id = $tutor AND slot = $slot', {
+  const existing = await get(`INSERT INTO slots (id,tutor_id,slot,is_available,is_listed)
+    VALUES ($id,$tutor,$slot,TRUE,TRUE)
+    ON CONFLICT (tutor_id,slot) DO UPDATE SET is_listed=TRUE
+    WHERE slots.is_available=TRUE
+    RETURNING id, is_available`, {
+    $id: `slot-${crypto.randomUUID()}`,
     $tutor: account.tutor_id,
     $slot: slot,
   })
-  if (existing && !existing.is_available) return res.status(409).json({ error: 'Этот слот уже зарезервирован.' })
-  if (existing) {
-    run('UPDATE slots SET is_listed = 1, is_available = 1 WHERE id = $id', { $id: existing.id })
-  } else {
-    run('INSERT INTO slots (id,tutor_id,slot,is_available,is_listed) VALUES ($id,$tutor,$slot,1,1)', {
-      $id: `slot-${crypto.randomUUID()}`,
-      $tutor: account.tutor_id,
-      $slot: slot,
-    })
-  }
+  if (!existing) return res.status(409).json({ error: 'Этот слот уже зарезервирован.' })
   res.status(201).json({ slot, available: true })
 })
 
-app.delete('/api/tutors/mine/slots/:slotId', authenticate, requireRole('tutor'), (req, res) => {
-  const account = get('SELECT tutor_id FROM tutor_accounts WHERE user_id = $user', { $user: req.user.sub })
+app.delete('/api/tutors/mine/slots/:slotId', authenticate, requireRole('tutor'), async (req, res) => {
+  const account = await get('SELECT tutor_id FROM tutor_accounts WHERE user_id = $user', { $user: req.user.sub })
   if (!account) return res.status(404).json({ error: 'К аккаунту не привязан профиль преподавателя.' })
-  const slot = get('SELECT * FROM slots WHERE id = $id AND tutor_id = $tutor AND is_listed = 1', {
-    $id: req.params.slotId,
-    $tutor: account.tutor_id,
+  const removalResult = await transaction(async (db) => {
+    const slot = await db.get(`SELECT * FROM slots
+      WHERE id = $id AND tutor_id = $tutor AND is_listed = TRUE
+      FOR UPDATE`, {
+      $id: req.params.slotId,
+      $tutor: account.tutor_id,
+    })
+    if (!slot) return 'not-found'
+    if (!slot.is_available) return 'unavailable'
+    if (await db.get('SELECT id FROM bookings WHERE slot_id = $slot AND status = $status LIMIT 1', {
+      $slot: slot.id,
+      $status: 'sent',
+    })) {
+      return 'pending-bookings'
+    }
+    await db.run('UPDATE slots SET is_listed = FALSE WHERE id = $id', { $id: slot.id })
+    return 'removed'
   })
-  if (!slot) return res.status(404).json({ error: 'Свободный слот не найден.' })
-  if (!slot.is_available) return res.status(409).json({ error: 'Нельзя удалить слот, на который отправлена или подтверждена заявка.' })
-  run('UPDATE slots SET is_listed = 0 WHERE id = $id', { $id: slot.id })
+  if (removalResult === 'not-found') return res.status(404).json({ error: 'Свободный слот не найден.' })
+  if (removalResult === 'unavailable') {
+    return res.status(409).json({ error: 'Нельзя удалить слот, на который отправлена или подтверждена заявка.' })
+  }
+  if (removalResult === 'pending-bookings') {
+    return res.status(409).json({ error: 'Сначала обработайте заявки на это время.' })
+  }
   res.status(204).end()
 })
 
-app.get('/api/tutors/:id', (req, res) => {
-  const row = get('SELECT * FROM tutors WHERE id = $id', { $id: req.params.id })
+app.get('/api/tutors/:id', async (req, res) => {
+  const row = await get('SELECT * FROM tutors WHERE id = $id', { $id: req.params.id })
   if (!row || !row.is_published) return res.status(404).json({ error: 'Преподаватель не найден.' })
-  res.json(mapTutor(row))
+  res.json(await mapTutor(row))
 })
 
-app.get('/api/favorites', authenticate, requireRole('student'), (req, res) => {
-  const rows = all('SELECT tutor_id FROM favorites WHERE student_id = $student ORDER BY tutor_id', {
+app.get('/api/favorites', authenticate, requireRole('student'), async (req, res) => {
+  const rows = await all('SELECT tutor_id FROM favorites WHERE student_id = $student ORDER BY tutor_id', {
     $student: req.user.sub,
   })
   res.json({ items: rows.map((row) => row.tutor_id), total: rows.length })
 })
 
-app.put('/api/favorites/:tutorId', authenticate, requireRole('student'), (req, res) => {
-  if (!get('SELECT id FROM tutors WHERE id = $id AND is_published = 1', { $id: req.params.tutorId })) {
+app.put('/api/favorites/:tutorId', authenticate, requireRole('student'), async (req, res) => {
+  if (!await get('SELECT id FROM tutors WHERE id = $id AND is_published = TRUE', { $id: req.params.tutorId })) {
     return res.status(404).json({ error: 'Преподаватель не найден.' })
   }
-  run('INSERT OR IGNORE INTO favorites (student_id,tutor_id) VALUES ($student,$tutor)', {
+  await run(`INSERT INTO favorites (student_id,tutor_id) VALUES ($student,$tutor)
+    ON CONFLICT (student_id,tutor_id) DO NOTHING`, {
     $student: req.user.sub,
     $tutor: req.params.tutorId,
   })
   res.status(204).end()
 })
 
-app.delete('/api/favorites/:tutorId', authenticate, requireRole('student'), (req, res) => {
-  run('DELETE FROM favorites WHERE student_id = $student AND tutor_id = $tutor', {
+app.delete('/api/favorites/:tutorId', authenticate, requireRole('student'), async (req, res) => {
+  await run('DELETE FROM favorites WHERE student_id = $student AND tutor_id = $tutor', {
     $student: req.user.sub,
     $tutor: req.params.tutorId,
   })
   res.status(204).end()
 })
 
-app.get('/api/reviews/mine', authenticate, requireRole('student'), (req, res) => {
-  const items = all('SELECT id,booking_id,tutor_id,rating,text,status,created_at FROM reviews WHERE student_id = $student ORDER BY created_at DESC', {
+app.get('/api/reviews/mine', authenticate, requireRole('student'), async (req, res) => {
+  const items = (await all('SELECT id,booking_id,tutor_id,rating,text,status,created_at FROM reviews WHERE student_id = $student ORDER BY created_at DESC', {
     $student: req.user.sub,
-  }).map((row) => ({
+  })).map((row) => ({
     id: row.id,
     bookingId: row.booking_id,
     tutorId: row.tutor_id,
@@ -398,7 +418,7 @@ app.get('/api/reviews/mine', authenticate, requireRole('student'), (req, res) =>
   res.json({ items, total: items.length })
 })
 
-app.post('/api/reviews', authenticate, requireRole('student'), (req, res) => {
+app.post('/api/reviews', authenticate, requireRole('student'), async (req, res) => {
   const schema = z.object({
     bookingId: z.string().min(1),
     rating: z.number().int().min(1).max(5),
@@ -407,13 +427,13 @@ app.post('/api/reviews', authenticate, requireRole('student'), (req, res) => {
   const parsed = schema.safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: 'Укажите оценку от 1 до 5 и текст отзыва от 3 до 2000 символов.' })
 
-  const booking = get('SELECT id,tutor_id FROM bookings WHERE id = $id AND student_id = $student AND status = $status', {
+  const booking = await get('SELECT id,tutor_id FROM bookings WHERE id = $id AND student_id = $student AND status = $status', {
     $id: parsed.data.bookingId,
     $student: req.user.sub,
     $status: 'completed',
   })
   if (!booking) return res.status(409).json({ error: 'Оставить отзыв можно только о завершённом занятии.' })
-  if (get('SELECT id FROM reviews WHERE booking_id = $booking', { $booking: booking.id })) {
+  if (await get('SELECT id FROM reviews WHERE booking_id = $booking', { $booking: booking.id })) {
     return res.status(409).json({ error: 'Для этого занятия отзыв уже отправлен.' })
   }
 
@@ -426,8 +446,9 @@ app.post('/api/reviews', authenticate, requireRole('student'), (req, res) => {
     status: 'pending',
     createdAt: new Date().toISOString(),
   }
-  run(`INSERT INTO reviews (id,booking_id,student_id,tutor_id,rating,text,status,created_at)
-       VALUES ($id,$booking,$student,$tutor,$rating,$text,$status,$created)`, {
+  const savedReview = await get(`INSERT INTO reviews (id,booking_id,student_id,tutor_id,rating,text,status,created_at)
+       VALUES ($id,$booking,$student,$tutor,$rating,$text,$status,$created)
+       ON CONFLICT (booking_id) DO NOTHING RETURNING id`, {
     $id: review.id,
     $booking: review.bookingId,
     $student: req.user.sub,
@@ -437,49 +458,48 @@ app.post('/api/reviews', authenticate, requireRole('student'), (req, res) => {
     $status: review.status,
     $created: review.createdAt,
   })
+  if (!savedReview || savedReview.id !== review.id) return res.status(409).json({ error: 'Для этого занятия отзыв уже отправлен.' })
   res.status(201).json(review)
 })
 
-app.get('/api/goals/mine', authenticate, requireRole('student'), (req, res) => {
-  const items = all('SELECT id,goal,created_at FROM student_goals WHERE student_id = $student ORDER BY created_at', {
+app.get('/api/goals/mine', authenticate, requireRole('student'), async (req, res) => {
+  const items = (await all('SELECT id,goal,created_at FROM student_goals WHERE student_id = $student ORDER BY created_at', {
     $student: req.user.sub,
-  }).map((row) => ({ id: row.id, goal: row.goal, createdAt: row.created_at }))
+  })).map((row) => ({ id: row.id, goal: row.goal, createdAt: row.created_at }))
   res.json({ items, total: items.length })
 })
 
-app.post('/api/goals', authenticate, requireRole('student'), (req, res) => {
+app.post('/api/goals', authenticate, requireRole('student'), async (req, res) => {
   const parsed = z.object({ goal: z.string().trim().min(2).max(120) }).safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: 'Цель должна содержать от 2 до 120 символов.' })
-  if (get('SELECT id FROM student_goals WHERE student_id = $student AND goal = $goal', {
-    $student: req.user.sub,
-    $goal: parsed.data.goal,
-  })) return res.status(409).json({ error: 'Такая цель уже сохранена.' })
 
   const goal = {
     id: crypto.randomUUID(),
     goal: parsed.data.goal,
     createdAt: new Date().toISOString(),
   }
-  run('INSERT INTO student_goals (id,student_id,goal,created_at) VALUES ($id,$student,$goal,$created)', {
+  const savedGoal = await get(`INSERT INTO student_goals (id,student_id,goal,created_at)
+    VALUES ($id,$student,$goal,$created) ON CONFLICT (student_id,goal) DO NOTHING RETURNING id`, {
     $id: goal.id,
     $student: req.user.sub,
     $goal: goal.goal,
     $created: goal.createdAt,
   })
+  if (!savedGoal || savedGoal.id !== goal.id) return res.status(409).json({ error: 'Такая цель уже сохранена.' })
   res.status(201).json(goal)
 })
 
-app.delete('/api/goals/:id', authenticate, requireRole('student'), (req, res) => {
-  const goal = get('SELECT id FROM student_goals WHERE id = $id AND student_id = $student', {
+app.delete('/api/goals/:id', authenticate, requireRole('student'), async (req, res) => {
+  const goal = await get('SELECT id FROM student_goals WHERE id = $id AND student_id = $student', {
     $id: req.params.id,
     $student: req.user.sub,
   })
   if (!goal) return res.status(404).json({ error: 'Сохранённая цель не найдена.' })
-  run('DELETE FROM student_goals WHERE id = $id', { $id: goal.id })
+  await run('DELETE FROM student_goals WHERE id = $id', { $id: goal.id })
   res.status(204).end()
 })
 
-app.post('/api/bookings', authenticate, requireRole('student'), (req, res) => {
+app.post('/api/bookings', authenticate, requireRole('student'), async (req, res) => {
   const schema = z.object({
     tutorId: z.string().min(1),
     studentName: z.string().trim().min(2),
@@ -494,54 +514,74 @@ app.post('/api/bookings', authenticate, requireRole('student'), (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: 'Проверьте данные заявки.', details: parsed.error.flatten() })
   const bookingDate = parseLocalDate(parsed.data.date)
   if (!bookingDate || isPastDate(bookingDate)) return res.status(400).json({ error: 'Укажите корректную будущую дату занятия.' })
-  if (!get('SELECT id FROM tutors WHERE id = $id', { $id: parsed.data.tutorId })) {
+  if (!await get('SELECT id FROM tutors WHERE id = $id AND is_published = TRUE', { $id: parsed.data.tutorId })) {
     return res.status(404).json({ error: 'Преподаватель не найден.' })
   }
-  const slot = get('SELECT id FROM slots WHERE tutor_id = $tutor AND slot = $slot AND is_available = 1 AND is_listed = 1', {
-    $tutor: parsed.data.tutorId,
-    $slot: parsed.data.slot,
-  })
-  if (!slot) return res.status(409).json({ error: 'Это время уже занято. Выберите другой свободный слот.' })
 
   const id = `TP-${Date.now()}-${crypto.randomInt(100, 999)}`
-  run(`INSERT INTO bookings
-    (id,tutor_id,student_id,student_name,contact,subject,goal,date,time,format,status,created_at)
-    VALUES ($id,$tutor,$student,$name,$contact,$subject,$goal,$date,$time,$format,'sent',$created)`, {
-    $id: id,
-    $tutor: parsed.data.tutorId,
-    $student: req.user.sub,
-    $name: parsed.data.studentName,
-    $contact: parsed.data.contact,
-    $subject: parsed.data.subject,
-    $goal: parsed.data.goal,
-    $date: parsed.data.date,
-    $time: parsed.data.slot,
-    $format: parsed.data.format,
-    $created: new Date().toISOString(),
+  const bookingResult = await transaction(async (db) => {
+    const slot = await db.get(`SELECT id FROM slots
+      WHERE tutor_id=$tutor AND slot=$slot AND is_available=TRUE AND is_listed=TRUE
+      FOR UPDATE`, {
+      $tutor: parsed.data.tutorId,
+      $slot: parsed.data.slot,
+    })
+    if (!slot) return 'unavailable'
+    if (await db.get(`SELECT id FROM bookings
+      WHERE slot_id=$slot AND student_id=$student AND status IN ('sent', 'confirmed', 'completed')
+      LIMIT 1`, {
+      $slot: slot.id,
+      $student: req.user.sub,
+    })) {
+      return 'duplicate'
+    }
+
+    await db.run(`INSERT INTO bookings
+      (id,tutor_id,slot_id,student_id,student_name,contact,subject,goal,date,time,format,status,created_at)
+      VALUES ($id,$tutor,$slot,$student,$name,$contact,$subject,$goal,$date,$time,$format,'sent',$created)`, {
+      $id: id,
+      $tutor: parsed.data.tutorId,
+      $slot: slot.id,
+      $student: req.user.sub,
+      $name: parsed.data.studentName,
+      $contact: parsed.data.contact,
+      $subject: parsed.data.subject,
+      $goal: parsed.data.goal,
+      $date: parsed.data.date,
+      $time: parsed.data.slot,
+      $format: parsed.data.format,
+      $created: new Date().toISOString(),
+    })
+    return 'created'
   })
-  run('UPDATE slots SET is_available = 0 WHERE id = $id', { $id: slot.id })
+  if (bookingResult === 'unavailable') {
+    return res.status(409).json({ error: 'Это время уже занято. Выберите другой свободный слот.' })
+  }
+  if (bookingResult === 'duplicate') {
+    return res.status(409).json({ error: 'У вас уже есть активная заявка на это время.' })
+  }
   res.status(201).json({ id, status: 'sent' })
 })
 
-app.get('/api/bookings', authenticate, (req, res) => {
+app.get('/api/bookings', authenticate, async (req, res) => {
   let rows
   if (req.user.role === 'tutor') {
-    const account = get('SELECT tutor_id FROM tutor_accounts WHERE user_id = $user', { $user: req.user.sub })
+    const account = await get('SELECT tutor_id FROM tutor_accounts WHERE user_id = $user', { $user: req.user.sub })
     if (!account) return res.status(403).json({ error: 'К аккаунту не привязан профиль преподавателя.' })
-    rows = all('SELECT * FROM bookings WHERE tutor_id = $tutor ORDER BY created_at DESC', { $tutor: account.tutor_id })
+    rows = await all('SELECT * FROM bookings WHERE tutor_id = $tutor ORDER BY created_at DESC', { $tutor: account.tutor_id })
   } else {
-    rows = all('SELECT * FROM bookings WHERE student_id = $student ORDER BY created_at DESC', { $student: req.user.sub })
+    rows = await all('SELECT * FROM bookings WHERE student_id = $student ORDER BY created_at DESC', { $student: req.user.sub })
   }
   res.json({ items: rows.map(mapBooking), total: rows.length })
 })
 
-app.patch('/api/bookings/:id/status', authenticate, requireRole('tutor'), (req, res) => {
+app.patch('/api/bookings/:id/status', authenticate, requireRole('tutor'), async (req, res) => {
   const schema = z.object({ status: z.enum(['confirmed', 'declined', 'completed']) })
   const parsed = schema.safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: 'Недопустимый статус заявки.' })
-  const booking = get('SELECT * FROM bookings WHERE id = $id', { $id: req.params.id })
+  const booking = await get('SELECT * FROM bookings WHERE id = $id', { $id: req.params.id })
   if (!booking) return res.status(404).json({ error: 'Заявка не найдена.' })
-  const account = get('SELECT tutor_id FROM tutor_accounts WHERE user_id = $user', { $user: req.user.sub })
+  const account = await get('SELECT tutor_id FROM tutor_accounts WHERE user_id = $user', { $user: req.user.sub })
   if (!account || account.tutor_id !== booking.tutor_id) return res.status(403).json({ error: 'Эта заявка принадлежит другому преподавателю.' })
   const allowedTransitions = {
     sent: ['confirmed', 'declined'],
@@ -550,19 +590,43 @@ app.patch('/api/bookings/:id/status', authenticate, requireRole('tutor'), (req, 
   if (!allowedTransitions[booking.status]?.includes(parsed.data.status)) {
     return res.status(409).json({ error: `Нельзя изменить статус «${booking.status}» на «${parsed.data.status}».` })
   }
-  run('UPDATE bookings SET status = $status WHERE id = $id', { $status: parsed.data.status, $id: req.params.id })
-  if (parsed.data.status === 'declined') {
-    run('UPDATE slots SET is_available = 1 WHERE tutor_id = $tutor AND slot = $slot', {
-      $tutor: booking.tutor_id,
-      $slot: booking.time,
+  const updated = await transaction(async (db) => {
+    const current = await db.get(`SELECT id, tutor_id, slot_id, status FROM bookings
+      WHERE id=$id AND tutor_id=$tutor FOR UPDATE`, {
+      $id: req.params.id,
+      $tutor: account.tutor_id,
     })
+    if (!current || !allowedTransitions[current.status]?.includes(parsed.data.status)) return 'status-conflict'
+
+    if (parsed.data.status === 'confirmed') {
+      const reservedSlot = await db.get(`UPDATE slots SET is_available=FALSE
+        WHERE id=$slot AND tutor_id=$tutor AND is_available=TRUE AND is_listed=TRUE
+        RETURNING id`, {
+        $slot: current.slot_id,
+        $tutor: account.tutor_id,
+      })
+      if (!reservedSlot) return 'slot-unavailable'
+    }
+
+    await db.run('UPDATE bookings SET status=$status WHERE id=$id AND status=$previous', {
+      $status: parsed.data.status,
+      $id: req.params.id,
+      $previous: current.status,
+    })
+    return 'updated'
+  })
+  if (updated === 'slot-unavailable') {
+    return res.status(409).json({ error: 'Это время уже подтверждено по другой заявке или удалено из расписания.' })
   }
+  if (updated !== 'updated') return res.status(409).json({ error: 'Статус заявки уже изменился. Обновите страницу.' })
   res.json({ id: req.params.id, status: parsed.data.status })
 })
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'API-маршрут не найден.' })
 })
+
+await migrate()
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   app.listen(port, () => {

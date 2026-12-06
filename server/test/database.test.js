@@ -1,26 +1,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
-import path from 'node:path'
+import crypto from 'node:crypto'
 import { tutors } from '../../src/data/tutors.js'
 
 test('полный путь заявки работает через REST API и защищает занятый слот', async () => {
-  const dbPath = path.resolve(process.cwd(), 'server', 'data', 'tutors.test.sqlite')
-  process.env.DATABASE_PATH = dbPath
-  if (fs.existsSync(dbPath)) fs.unlinkSync(dbPath)
+  const schema = `test_${crypto.randomUUID().replace(/-/g, '')}`
+  let adminPool
+  if (process.env.TEST_DATABASE_URL) {
+    const { Pool } = await import('pg')
+    adminPool = new Pool({ connectionString: process.env.TEST_DATABASE_URL })
+    await adminPool.query(`CREATE SCHEMA "${schema}"`)
+    process.env.DATABASE_URL = process.env.TEST_DATABASE_URL
+    process.env.DB_SCHEMA = schema
+  } else {
+    process.env.DB_IN_MEMORY_TESTS = '1'
+  }
 
-  const { migrate } = await import('../src/migrate.js')
-  const { all, get, close } = await import('../src/db.js')
-
-  migrate()
-
-  assert.equal(get('SELECT COUNT(*) AS count FROM tutors').count, tutors.length)
-  assert.equal(get('SELECT COUNT(*) AS count FROM users').count, 2)
-  const expectedSlots = tutors.reduce((count, tutor) => count + tutor.schedule.length, 0)
-  assert.equal(get('SELECT COUNT(*) AS count FROM slots').count, expectedSlots)
-  assert.equal(all('SELECT * FROM slots WHERE tutor_id = $tutor', { $tutor: 'maria-smirnova' }).length, tutors[0].schedule.length)
-
+  const { all, get, run, close } = await import('../src/db.js')
   const { app } = await import('../src/index.js')
+  assert.equal(Number((await get('SELECT COUNT(*) AS count FROM tutors')).count), tutors.length)
+  assert.equal(Number((await get('SELECT COUNT(*) AS count FROM users')).count), 2)
+  const expectedSlots = tutors.reduce((count, tutor) => count + tutor.schedule.length, 0)
+  assert.equal(Number((await get('SELECT COUNT(*) AS count FROM slots')).count), expectedSlots)
+  assert.equal((await all('SELECT * FROM slots WHERE tutor_id = $tutor', { $tutor: 'maria-smirnova' })).length, tutors[0].schedule.length)
+
   const server = app.listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
 
@@ -63,6 +66,17 @@ test('полный путь заявки работает через REST API и
     })
     const secondStudent = await secondStudentRegistrationResponse.json()
     assert.equal(secondStudentRegistrationResponse.status, 201)
+    const duplicateRegistrationResponse = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Пользователь-дубликат',
+        email: 'another-student@example.com',
+        password: 'secure-demo-password',
+        role: 'student',
+      }),
+    })
+    assert.equal(duplicateRegistrationResponse.status, 409)
     const otherStudentHeaders = { Authorization: `Bearer ${secondStudent.token}` }
     const otherStudentGoalsResponse = await fetch(`${baseUrl}/api/goals/mine`, { headers: otherStudentHeaders })
     assert.deepEqual((await otherStudentGoalsResponse.json()).items, [])
@@ -151,15 +165,28 @@ test('полный путь заявки работает через REST API и
     assert.equal(bookingResponse.status, 201)
     assert.equal(booking.status, 'sent')
 
-    const duplicateResponse = await fetch(`${baseUrl}/api/bookings`, {
+    const sameStudentDuplicateResponse = await fetch(`${baseUrl}/api/bookings`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${studentToken}` },
       body: JSON.stringify(bookingRequest),
     })
-    assert.equal(duplicateResponse.status, 409)
-    const reservedTutorResponse = await fetch(`${baseUrl}/api/tutors/maria-smirnova`)
-    const reservedTutor = await reservedTutorResponse.json()
-    assert.equal(reservedTutor.schedule.includes(bookingRequest.slot), false)
+    assert.equal(sameStudentDuplicateResponse.status, 409)
+
+    const competingRequest = {
+      ...bookingRequest,
+      studentName: 'Другой ученик',
+      contact: 'another-student@example.com',
+    }
+    const competingBookingResponse = await fetch(`${baseUrl}/api/bookings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secondStudent.token}` },
+      body: JSON.stringify(competingRequest),
+    })
+    const competingBooking = await competingBookingResponse.json()
+    assert.equal(competingBookingResponse.status, 201)
+    const availableTutorResponse = await fetch(`${baseUrl}/api/tutors/maria-smirnova`)
+    const availableTutor = await availableTutorResponse.json()
+    assert.equal(availableTutor.schedule.includes(bookingRequest.slot), true)
 
     const tutorLoginResponse = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
@@ -190,25 +217,47 @@ test('полный путь заявки работает через REST API и
     const secondBooking = await secondBookingResponse.json()
     assert.equal(secondBookingResponse.status, 201)
 
-    const statusResponse = await fetch(`${baseUrl}/api/bookings/${booking.id}/status`, {
+    const confirmationResponses = await Promise.all([booking.id, competingBooking.id].map((id) => fetch(`${baseUrl}/api/bookings/${id}/status`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tutorToken}` },
       body: JSON.stringify({ status: 'confirmed' }),
+    })))
+    assert.deepEqual(confirmationResponses.map((response) => response.status).sort(), [200, 409])
+    const tutorBookingsResponse = await fetch(`${baseUrl}/api/bookings`, {
+      headers: { Authorization: `Bearer ${tutorToken}` },
     })
-    assert.equal(statusResponse.status, 200)
+    const tutorBookings = await tutorBookingsResponse.json()
+    const competingBookings = tutorBookings.items.filter((item) => [booking.id, competingBooking.id].includes(item.id))
+    const confirmedBooking = competingBookings.find((item) => item.status === 'confirmed')
+    const pendingBooking = competingBookings.find((item) => item.status === 'sent')
+    assert.equal(competingBookings.filter((item) => item.status === 'confirmed').length, 1)
+    assert.ok(confirmedBooking)
+    assert.ok(pendingBooking)
+    const winnerToken = confirmedBooking.studentId === 'student-demo' ? studentToken : secondStudent.token
+    const loserToken = confirmedBooking.studentId === 'student-demo' ? secondStudent.token : studentToken
+    const reservedTutorResponse = await fetch(`${baseUrl}/api/tutors/maria-smirnova`)
+    const reservedTutor = await reservedTutorResponse.json()
+    assert.equal(reservedTutor.schedule.includes(bookingRequest.slot), false)
+    const lateBookingResponse = await fetch(`${baseUrl}/api/bookings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secondStudent.token}` },
+      body: JSON.stringify(competingRequest),
+    })
+    assert.equal(lateBookingResponse.status, 409)
+
     const prematureReviewResponse = await fetch(`${baseUrl}/api/reviews`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${studentToken}` },
-      body: JSON.stringify({ bookingId: booking.id, rating: 5, text: 'Хорошее занятие' }),
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${winnerToken}` },
+      body: JSON.stringify({ bookingId: confirmedBooking.id, rating: 5, text: 'Хорошее занятие' }),
     })
     assert.equal(prematureReviewResponse.status, 409)
     const invalidReviewResponse = await fetch(`${baseUrl}/api/reviews`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${studentToken}` },
-      body: JSON.stringify({ bookingId: booking.id, rating: 6, text: 'Хорошее занятие' }),
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${winnerToken}` },
+      body: JSON.stringify({ bookingId: confirmedBooking.id, rating: 6, text: 'Хорошее занятие' }),
     })
     assert.equal(invalidReviewResponse.status, 400)
-    const completedResponse = await fetch(`${baseUrl}/api/bookings/${booking.id}/status`, {
+    const completedResponse = await fetch(`${baseUrl}/api/bookings/${confirmedBooking.id}/status`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tutorToken}` },
       body: JSON.stringify({ status: 'completed' }),
@@ -216,28 +265,38 @@ test('полный путь заявки работает через REST API и
     assert.equal(completedResponse.status, 200)
     const reviewResponse = await fetch(`${baseUrl}/api/reviews`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${studentToken}` },
-      body: JSON.stringify({ bookingId: booking.id, rating: 5, text: 'Хорошее занятие' }),
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${winnerToken}` },
+      body: JSON.stringify({ bookingId: confirmedBooking.id, rating: 5, text: 'Хорошее занятие' }),
     })
     assert.equal(reviewResponse.status, 201)
     const review = await reviewResponse.json()
     assert.equal(review.status, 'pending')
     const otherStudentReviewResponse = await fetch(`${baseUrl}/api/reviews`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secondStudent.token}` },
-      body: JSON.stringify({ bookingId: booking.id, rating: 5, text: 'Не моё занятие' }),
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${loserToken}` },
+      body: JSON.stringify({ bookingId: confirmedBooking.id, rating: 5, text: 'Не моё занятие' }),
     })
     assert.equal(otherStudentReviewResponse.status, 409)
     const duplicateReviewResponse = await fetch(`${baseUrl}/api/reviews`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${studentToken}` },
-      body: JSON.stringify({ bookingId: booking.id, rating: 4, text: 'Ещё один отзыв' }),
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${winnerToken}` },
+      body: JSON.stringify({ bookingId: confirmedBooking.id, rating: 4, text: 'Ещё один отзыв' }),
     })
     assert.equal(duplicateReviewResponse.status, 409)
     const studentReviewsResponse = await fetch(`${baseUrl}/api/reviews/mine`, {
-      headers: { Authorization: `Bearer ${studentToken}` },
+      headers: { Authorization: `Bearer ${winnerToken}` },
     })
-    assert.deepEqual((await studentReviewsResponse.json()).items.map((item) => item.bookingId), [booking.id])
+    assert.deepEqual((await studentReviewsResponse.json()).items.map((item) => item.bookingId), [confirmedBooking.id])
+
+    const declineCompetingResponse = await fetch(`${baseUrl}/api/bookings/${pendingBooking.id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tutorToken}` },
+      body: JSON.stringify({ status: 'declined' }),
+    })
+    assert.equal(declineCompetingResponse.status, 200)
+    const stillReservedTutorResponse = await fetch(`${baseUrl}/api/tutors/maria-smirnova`)
+    const stillReservedTutor = await stillReservedTutorResponse.json()
+    assert.equal(stillReservedTutor.schedule.includes(bookingRequest.slot), false)
 
     const declinedResponse = await fetch(`${baseUrl}/api/bookings/${secondBooking.id}/status`, {
       method: 'PATCH',
@@ -253,8 +312,12 @@ test('полный путь заявки работает через REST API и
       headers: { Authorization: `Bearer ${studentToken}` },
     })
     const studentBookings = await studentBookingsResponse.json()
-    assert.equal(studentBookings.items.find((item) => item.id === booking.id).status, 'completed')
     assert.equal(studentBookings.items.find((item) => item.id === secondBooking.id).status, 'declined')
+    const winningStudentBookingsResponse = await fetch(`${baseUrl}/api/bookings`, {
+      headers: { Authorization: `Bearer ${winnerToken}` },
+    })
+    const winningStudentBookings = await winningStudentBookingsResponse.json()
+    assert.equal(winningStudentBookings.items.find((item) => item.id === confirmedBooking.id).status, 'completed')
 
     const mineResponse = await fetch(`${baseUrl}/api/tutors/mine`, {
       headers: { Authorization: `Bearer ${tutorToken}` },
@@ -298,11 +361,40 @@ test('полный путь заявки работает через REST API и
     const createdSlotRecord = ownedSlots.slots.find((slot) => slot.slot === createdSlot.slot)
     assert.ok(createdSlotRecord)
 
+    const pendingSlotBookingResponse = await fetch(`${baseUrl}/api/bookings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${studentToken}` },
+      body: JSON.stringify({
+        tutorId: tutor.id,
+        studentName: 'Тестовый ученик',
+        contact: 'student-test@example.com',
+        subject: tutor.subject,
+        goal: 'Проверка удаления занятого заявками слота',
+        date: nextDate,
+        slot: createdSlot.slot,
+        format: tutor.formats[0],
+      }),
+    })
+    const pendingSlotBooking = await pendingSlotBookingResponse.json()
+    assert.equal(pendingSlotBookingResponse.status, 201)
     const removeSlotResponse = await fetch(`${baseUrl}/api/tutors/mine/slots/${createdSlotRecord.id}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${tutorToken}` },
     })
-    assert.equal(removeSlotResponse.status, 204)
+    assert.equal(removeSlotResponse.status, 409)
+
+    const declineSlotBookingResponse = await fetch(`${baseUrl}/api/bookings/${pendingSlotBooking.id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tutorToken}` },
+      body: JSON.stringify({ status: 'declined' }),
+    })
+    assert.equal(declineSlotBookingResponse.status, 200)
+
+    const removeAfterDeclineResponse = await fetch(`${baseUrl}/api/tutors/mine/slots/${createdSlotRecord.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${tutorToken}` },
+    })
+    assert.equal(removeAfterDeclineResponse.status, 204)
     const publicProfileResponse = await fetch(`${baseUrl}/api/tutors/${tutor.id}`)
     const publicProfile = await publicProfileResponse.json()
     assert.equal(publicProfile.schedule.includes(createdSlot.slot), false)
@@ -351,10 +443,47 @@ test('полный путь заявки работает через REST API и
       headers: { Authorization: `Bearer ${studentToken}` },
     })
     assert.equal(removeFavoriteResponse.status, 204)
+
+    if (process.env.TEST_DATABASE_URL) {
+      const legacySlot = await get('SELECT id, tutor_id, slot FROM slots WHERE tutor_id = $tutor AND slot = $slot', {
+        $tutor: tutor.id,
+        $slot: secondBookingRequest.slot,
+      })
+      const legacyBookingId = `legacy-${crypto.randomUUID()}`
+      await run('UPDATE slots SET is_available = FALSE WHERE id = $id', { $id: legacySlot.id })
+      await run(`INSERT INTO bookings (
+        id,tutor_id,student_id,student_name,contact,subject,goal,date,time,format,status,created_at
+      ) VALUES (
+        $id,$tutor,$student,$name,$contact,$subject,$goal,$date,$time,$format,'sent',$created
+      )`, {
+        $id: legacyBookingId,
+        $tutor: tutor.id,
+        $student: 'student-demo',
+        $name: 'Существующая заявка',
+        $contact: 'student@example.com',
+        $subject: tutor.subject,
+        $goal: 'Проверка обновления схемы',
+        $date: bookingRequest.date,
+        $time: legacySlot.slot,
+        $format: tutor.formats[0],
+        $created: new Date().toISOString(),
+      })
+      const { migrate } = await import('../src/migrate.js')
+      await migrate()
+      const migratedBooking = await get('SELECT slot_id FROM bookings WHERE id = $id', { $id: legacyBookingId })
+      const migratedSlot = await get('SELECT is_available FROM slots WHERE id = $id', { $id: legacySlot.id })
+      assert.equal(migratedBooking.slot_id, legacySlot.id)
+      assert.equal(migratedSlot.is_available, true)
+    }
   } finally {
     await new Promise((resolve) => server.close(resolve))
-    close()
-    if (fs.existsSync(dbPath)) fs.unlinkSync(dbPath)
-    delete process.env.DATABASE_PATH
+    await close()
+    if (adminPool) {
+      await adminPool.query(`DROP SCHEMA "${schema}" CASCADE`)
+      await adminPool.end()
+    }
+    delete process.env.DATABASE_URL
+    delete process.env.DB_SCHEMA
+    delete process.env.DB_IN_MEMORY_TESTS
   }
 })
