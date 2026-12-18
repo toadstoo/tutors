@@ -622,6 +622,17 @@ app.patch('/api/bookings/:id/status', authenticate, requireRole('tutor'), async 
   res.json({ id: req.params.id, status: parsed.data.status })
 })
 
+if (process.env.NODE_ENV === 'production') {
+  const distDir = path.resolve(process.cwd(), 'dist')
+  app.use(express.static(distDir))
+  app.use((req, res, next) => {
+    if (req.method === 'GET' && !req.path.startsWith('/api/')) {
+      return res.sendFile(path.join(distDir, 'index.html'))
+    }
+    return next()
+  })
+}
+
 app.use((_req, res) => {
   res.status(404).json({ error: 'API-маршрут не найден.' })
 })
