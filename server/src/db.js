@@ -1,5 +1,14 @@
 import { Pool } from 'pg'
 
+function shouldUseSsl() {
+  const url = process.env.DATABASE_URL || ''
+  if (process.env.DB_SSL === '0' || process.env.DB_SSL === 'false') return false
+  if (process.env.DB_SSL === '1' || process.env.DB_SSL === 'true') return true
+  if (url.includes('sslmode=require')) return true
+  if (url.includes('render.com')) return true
+  return false
+}
+
 function createPool() {
   if (process.env.DB_IN_MEMORY_TESTS === '1') {
     return import('pg-mem').then(({ newDb }) => {
@@ -14,10 +23,16 @@ function createPool() {
     throw new Error('DB_SCHEMA must be a valid PostgreSQL schema identifier.')
   }
 
-  return Promise.resolve(new Pool({
+  const poolConfig = {
     connectionString: process.env.DATABASE_URL,
     options: schema ? `-c search_path=${schema}` : undefined,
-  }))
+  }
+
+  if (shouldUseSsl()) {
+    poolConfig.ssl = { rejectUnauthorized: false }
+  }
+
+  return Promise.resolve(new Pool(poolConfig))
 }
 
 const pool = await createPool()
