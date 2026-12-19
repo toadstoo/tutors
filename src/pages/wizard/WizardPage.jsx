@@ -3,7 +3,6 @@ import { ArrowLeft, ArrowRight, Check, RotateCcw, Sparkles } from 'lucide-react'
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import TutorCard from '../../components/TutorCard.jsx'
 import { usePersistentState } from '../../hooks/usePersistentState.js'
-import { goals } from '../../data/tutors.js'
 import { matchesText } from '../../utils/matchesText.js'
 import styles from './WizardPage.module.css'
 
@@ -21,6 +20,10 @@ function WizardPage() {
     toggleFavorite,
     compareIds,
     toggleCompare,
+    goals,
+    goalsLoading,
+    goalsError,
+    reloadGoals,
     tutors,
     tutorsLoading,
     tutorsError,
@@ -102,6 +105,8 @@ function WizardPage() {
                   <h2>Чего хочется достичь?</h2><p>Можно выбрать готовую цель или написать свою.</p>
                   <label className="field-label" htmlFor="wizard-goal">Ваша цель</label>
                   <input className="text-input" id="wizard-goal" value={draft.goal} onChange={(event) => updateDraft('goal', event.target.value)} placeholder="Например, сдать ЕГЭ на 85 баллов" aria-invalid={!stepIsValid} aria-describedby={validationHintId} required />
+                  {goalsLoading && <p role="status">Загружаем варианты целей…</p>}
+                  {goalsError && <p className="api-error" role="alert">{goalsError}<button type="button" onClick={reloadGoals}>Повторить</button></p>}
                   <div className="wizard-quick-picks"><span>Или выберите популярное</span><div>{goals.map((goal) => <button className={draft.goal === goal.title ? 'is-selected' : ''} type="button" key={goal.slug} onClick={() => updateDraft('goal', goal.title)}>{goal.title}</button>)}</div></div>
                 </div>
               )}

@@ -45,6 +45,7 @@ export const api = {
     method: 'PUT',
     body: JSON.stringify(profile),
   }),
+  goalCatalog: () => request('/goals'),
   tutors: (params = {}) => {
     const search = new URLSearchParams(params)
     return request(`/tutors${search.size ? `?${search}` : ''}`)

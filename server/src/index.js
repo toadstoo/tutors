@@ -222,6 +222,11 @@ app.put('/api/users/me', authenticate, async (req, res) => {
   res.json(user)
 })
 
+app.get('/api/goals', async (_req, res) => {
+  const items = await all('SELECT slug, title, subject FROM learning_goals ORDER BY sort_order')
+  res.json({ items })
+})
+
 app.get('/api/tutors', async (req, res) => {
   const query = String(req.query.q || '').trim().toLowerCase()
   const subject = String(req.query.subject || '')

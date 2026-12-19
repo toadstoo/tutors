@@ -1,37 +1,18 @@
 services:
-  db:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_DB: ${PGDATABASE:-tutors}
-      POSTGRES_USER: ${PGUSER:-tutors}
-      POSTGRES_PASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env before starting Docker Compose}
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-    restart: unless-stopped
-
   api:
     build:
       context: .
       dockerfile: Dockerfile.api
-    depends_on:
-      db:
-        condition: service_healthy
     environment:
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env before starting Docker Compose}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       PORT: 3001
-      PGHOST: db
+      PGHOST: host.docker.internal
       PGPORT: 5432
-      PGDATABASE: ${PGDATABASE:-tutors}
-      PGUSER: ${PGUSER:-tutors}
-      PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env before starting Docker Compose}
-      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      PGDATABASE: ${PGDATABASE}
+      PGUSER: ${PGUSER}
+      PGPASSWORD: ${PGPASSWORD}
+    ports:
+      - "3001:3001"
     restart: unless-stopped
 
   web:
@@ -43,6 +24,3 @@ services:
     ports:
       - "8080:80"
     restart: unless-stopped
-
-volumes:
-  postgres-data:

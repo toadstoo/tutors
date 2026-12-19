@@ -3,7 +3,7 @@ import { ArrowRight, BookHeart, CalendarDays, Check, ChevronRight, Clock3, Heart
 import { Link, useOutletContext } from 'react-router-dom'
 import TutorAvatar from '../../components/TutorAvatar.jsx'
 import TutorCard from '../../components/TutorCard.jsx'
-import { statusLabels } from '../../data/tutors.js'
+import { statusLabels } from '../../constants/bookingStatus.js'
 import { api } from '../../api/client.js'
 import { useApiRequest } from '../../hooks/useApiRequest.js'
 import { formatDate, formatSlotTime } from '../../utils/format.js'

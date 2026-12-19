@@ -16,6 +16,14 @@ function AppLayout() {
   )
   const { data: favoriteResponse, reload: reloadFavorites } = useApiRequest(loadFavorites)
   const favorites = canSyncFavorites ? favoriteResponse?.items || [] : guestFavorites
+  const loadGoals = useCallback(() => api.goalCatalog(), [])
+  const {
+    data: goalResponse,
+    loading: goalsLoading,
+    error: goalsError,
+    reload: reloadGoals,
+  } = useApiRequest(loadGoals)
+  const goals = goalResponse?.items || []
   const loadTutors = useCallback(() => api.tutors(), [])
   const {
     data: tutorResponse,
@@ -102,7 +110,6 @@ function AppLayout() {
           <nav className={`main-nav${mobileMenuOpen ? ' is-open' : ''}`} aria-label="Основная навигация">
             <NavLink className={navClass} to="/catalog" onClick={closeMenu}>Репетиторы</NavLink>
             <NavLink className={navClass} to="/wizard" onClick={closeMenu}>Подбор по цели</NavLink>
-            <NavLink className={navClass} to="/cabinet/tutor" onClick={closeMenu}>Преподавателям</NavLink>
             {auth.isAuthenticated && <button className="nav-logout" type="button" onClick={logout}>Выйти из аккаунта</button>}
           </nav>
           <div className="header-actions">
@@ -123,6 +130,10 @@ function AppLayout() {
         <Outlet context={{
           favorites,
           toggleFavorite,
+          goals,
+          goalsLoading,
+          goalsError,
+          reloadGoals,
           compareIds,
           toggleCompare,
           tutors,

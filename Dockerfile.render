@@ -9,10 +9,7 @@ FROM node:24-alpine
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
-COPY src/data ./src/data
 COPY server ./server
 COPY --from=build /app/dist ./dist
 ENV NODE_ENV=production
-ENV PORT=3001
-EXPOSE 3001
 CMD ["node", "server/src/index.js"]

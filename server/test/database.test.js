@@ -1,13 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
-import { tutors } from '../../src/data/tutors.js'
+import { seedTestDatabase, testTutor } from '../../scripts/db-fixtures.js'
 
 test('полный путь заявки работает через REST API и защищает занятый слот', async () => {
   const schema = `test_${crypto.randomUUID().replace(/-/g, '')}`
   let adminPool
-  const previousSeedDemoData = process.env.SEED_DEMO_DATA
-  process.env.SEED_DEMO_DATA = 'true'
   if (process.env.TEST_DATABASE_URL) {
     const { Pool } = await import('pg')
     adminPool = new Pool({ connectionString: process.env.TEST_DATABASE_URL })
@@ -20,11 +18,11 @@ test('полный путь заявки работает через REST API и
 
   const { all, get, run, close } = await import('../src/db.js')
   const { app } = await import('../src/index.js')
-  assert.equal(Number((await get('SELECT COUNT(*) AS count FROM tutors')).count), tutors.length)
+  await seedTestDatabase({ run })
+  assert.equal(Number((await get('SELECT COUNT(*) AS count FROM tutors')).count), 1)
   assert.equal(Number((await get('SELECT COUNT(*) AS count FROM users')).count), 2)
-  const expectedSlots = tutors.reduce((count, tutor) => count + tutor.schedule.length, 0)
-  assert.equal(Number((await get('SELECT COUNT(*) AS count FROM slots')).count), expectedSlots)
-  assert.equal((await all('SELECT * FROM slots WHERE tutor_id = $tutor', { $tutor: 'maria-smirnova' })).length, tutors[0].schedule.length)
+  assert.equal(Number((await get('SELECT COUNT(*) AS count FROM slots')).count), testTutor.schedule.length)
+  assert.equal((await all('SELECT * FROM slots WHERE tutor_id = $tutor', { $tutor: testTutor.id })).length, testTutor.schedule.length)
 
   const server = app.listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
@@ -34,8 +32,14 @@ test('полный путь заявки работает через REST API и
     const tutorResponse = await fetch(`${baseUrl}/api/tutors/maria-smirnova`)
     const tutor = await tutorResponse.json()
     assert.equal(tutorResponse.status, 200)
-    assert.equal(tutor.name, 'Мария Смирнова')
-    assert.deepEqual(tutor.schedule, tutors[0].schedule)
+    assert.equal(tutor.name, testTutor.name)
+    assert.deepEqual(tutor.schedule, testTutor.schedule)
+
+    const goalCatalogResponse = await fetch(`${baseUrl}/api/goals`)
+    const goalCatalog = await goalCatalogResponse.json()
+    assert.equal(goalCatalogResponse.status, 200)
+    assert.equal(goalCatalog.items.length, 4)
+    assert.equal(goalCatalog.items.some((goal) => goal.slug === 'ege'), true)
 
     const loginResponse = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
@@ -148,7 +152,7 @@ test('полный путь заявки работает через REST API и
       subject: tutor.subject,
       goal: 'Проверка API заявки',
       date: new Date().toISOString().slice(0, 10),
-      slot: tutor.schedule[0],
+      slot: testTutor.schedule[0],
       format: tutor.formats[0],
     }
     const invalidBookingResponse = await fetch(`${baseUrl}/api/bookings`, {
@@ -210,7 +214,7 @@ test('полный путь заявки работает через REST API и
       body: JSON.stringify({ date: new Date(Date.now() + 86400000).toISOString().slice(0, 10), time: '26:89' }),
     })
     assert.equal(invalidSlotResponse.status, 400)
-    const secondBookingRequest = { ...bookingRequest, slot: tutor.schedule[1] }
+    const secondBookingRequest = { ...bookingRequest, slot: testTutor.schedule[1] }
     const secondBookingResponse = await fetch(`${baseUrl}/api/bookings`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${studentToken}` },
@@ -329,7 +333,7 @@ test('полный путь заявки работает через REST API и
     assert.equal(mine.id, tutor.id)
 
     const profileUpdate = {
-      name: 'Мария Смирнова',
+      name: testTutor.name,
       description: 'Объясняю математику спокойно и понятно, помогая ученикам уверенно достигать их учебных целей.',
       subjects: tutor.subjects,
       goals: tutor.goals,
@@ -487,7 +491,5 @@ test('полный путь заявки работает через REST API и
     delete process.env.DATABASE_URL
     delete process.env.DB_SCHEMA
     delete process.env.DB_IN_MEMORY_TESTS
-    if (previousSeedDemoData === undefined) delete process.env.SEED_DEMO_DATA
-    else process.env.SEED_DEMO_DATA = previousSeedDemoData
   }
 })

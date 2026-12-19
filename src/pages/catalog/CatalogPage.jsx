@@ -5,7 +5,6 @@ import TutorAvatar from '../../components/TutorAvatar.jsx'
 import TutorCard from '../../components/TutorCard.jsx'
 import { api } from '../../api/client.js'
 import { useApiRequest } from '../../hooks/useApiRequest.js'
-import { goals } from '../../data/tutors.js'
 import { formatPrice } from '../../utils/format.js'
 import { matchesText } from '../../utils/matchesText.js'
 import styles from './CatalogPage.module.css'
@@ -15,7 +14,16 @@ function CatalogPage() {
   const { slug } = useParams()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { favorites, toggleFavorite, compareIds, toggleCompare } = useOutletContext()
+  const {
+    favorites,
+    toggleFavorite,
+    compareIds,
+    toggleCompare,
+    goals,
+    goalsLoading,
+    goalsError,
+    reloadGoals,
+  } = useOutletContext()
   const loadTutors = useCallback(() => api.tutors(), [])
   const { data: tutorResponse, loading, error, reload } = useApiRequest(loadTutors)
   const availableTutors = useMemo(() => tutorResponse?.items || [], [tutorResponse])
@@ -179,9 +187,11 @@ function CatalogPage() {
           <label className="filter-field">Цель обучения
             <select value={slugGoal ? slugGoal.title : searchParams.get('goal') || ''} onChange={(event) => updateFilter('goal', event.target.value)}>
               <option value="">Любая цель</option>
+              {goalsLoading && <option disabled>Загружаем цели…</option>}
               {goals.map((goal) => <option key={goal.slug} value={goal.title}>{goal.title}</option>)}
             </select>
           </label>
+          {goalsError && <p className="field-error" role="alert">{goalsError} <button type="button" onClick={reloadGoals}>Повторить</button></p>}
           <label className="filter-field">Формат занятий
             <select value={searchParams.get('format') || ''} onChange={(event) => updateFilter('format', event.target.value)}>
               <option value="">Любой формат</option><option>Онлайн</option><option>Офлайн</option><option>Гибрид</option>

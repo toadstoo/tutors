@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, ArrowRight, BookOpen, Check, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, Check } from 'lucide-react'
 import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
 import { api } from '../../api/client.js'
 import styles from './LoginPage.module.css'
@@ -72,7 +72,6 @@ function LoginPage() {
               {submitting ? 'Проверяем данные…' : mode === 'login' ? 'Войти в кабинет' : 'Создать аккаунт'} <ArrowRight size={16} />
             </button>
           </form>
-          <p className="login-demo-note"><ShieldCheck size={15} /> Для демонстрации: student@example.com или tutor@example.com, пароль demo1234.</p>
           <p className="login-privacy">Продолжая, вы соглашаетесь с <a href="#privacy">условиями обработки данных</a>.</p>
           {mode === 'login' && <p className="login-register-hint"><Check size={14} /> Данные входа проверяются сервером платформы.</p>}
         </section>

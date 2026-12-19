@@ -3,7 +3,6 @@ import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, ChevronRight, Search, 
 import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import SectionHeading from '../../components/SectionHeading.jsx'
 import TutorCard from '../../components/TutorCard.jsx'
-import { goals } from '../../data/tutors.js'
 import styles from './HomePage.module.css'
 
 function HomePage() {
@@ -15,6 +14,10 @@ function HomePage() {
     toggleFavorite,
     compareIds,
     toggleCompare,
+    goals,
+    goalsLoading,
+    goalsError,
+    reloadGoals,
     tutors,
     tutorsLoading,
     tutorsError,
@@ -83,10 +86,13 @@ function HomePage() {
                 <button key={item.slug} type="button" onClick={() => chooseGoal(item.title)}>{item.title}</button>
               ))}
             </div>
-            <div className="hero-proof">
-              <div className="mini-avatars" aria-hidden="true"><span>МС</span><span>АК</span><span>ЕВ</span><span>+</span></div>
-              <p><strong>1 200+</strong> проверенных преподавателей</p>
-            </div>
+            {tutors.length > 0 && <div className="hero-proof">
+              <div className="mini-avatars" aria-hidden="true">
+                {tutors.slice(0, 3).map((tutor) => <span key={tutor.id}>{tutor.initials}</span>)}
+                {tutors.length > 3 && <span>+{tutors.length - 3}</span>}
+              </div>
+              <p><strong>{tutors.length}</strong> преподавателей в каталоге</p>
+            </div>}
           </div>
           <div className="hero-art" aria-label="Иллюстрация к подбору репетитора">
             <div className="hero-orbit orbit-one" />
@@ -115,16 +121,18 @@ function HomePage() {
           description="Выберите задачу — мы покажем преподавателей, которые помогут её решить."
           action={<Link className="text-link" to="/wizard">Подобрать по шагам <ArrowRight size={16} /></Link>}
         />
-        <div className="goal-grid">
+        {goalsLoading && <p role="status">Загружаем цели обучения…</p>}
+        {goalsError && <div className="api-error" role="alert">{goalsError}<button type="button" onClick={reloadGoals}>Повторить</button></div>}
+        {!goalsLoading && !goalsError && <div className="goal-grid">
           {goals.map((item, index) => (
             <Link className={`goal-card goal-card-${index + 1}`} to={`/goals/${item.slug}`} key={item.slug}>
               <span className="goal-index">0{index + 1}</span>
               <span className="goal-card-copy"><strong>{item.title}</strong><small>{item.subject}</small></span>
               <span className="goal-arrow"><ArrowUpRight size={17} /></span>
-              <span className="goal-decoration" aria-hidden="true">{['↗', 'Aa', '✿', '∑'][index]}</span>
+              <span className="goal-decoration" aria-hidden="true">{['↗', 'Aa', '✿', '∑'][index % 4]}</span>
             </Link>
           ))}
-        </div>
+        </div>}
       </section>
 
       <section className="featured-section">

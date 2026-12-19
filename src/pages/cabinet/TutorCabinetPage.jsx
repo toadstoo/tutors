@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { ArrowRight, CalendarDays, Check, Clock3, ImagePlus, Plus, Settings2, Star, UserRound, X } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router-dom'
 import TutorAvatar from '../../components/TutorAvatar.jsx'
-import { statusLabels, tutors } from '../../data/tutors.js'
+import { statusLabels } from '../../constants/bookingStatus.js'
 import { usePersistentState } from '../../hooks/usePersistentState.js'
 import { api } from '../../api/client.js'
 import { useApiRequest } from '../../hooks/useApiRequest.js'
@@ -16,8 +16,32 @@ function TutorCabinetPage() {
   const inbox = inboxResponse?.items || []
   const loadTutor = useCallback(() => api.myTutor(), [])
   const { data: tutorResponse, loading: profileLoading, error: profileError, reload: reloadTutor } = useApiRequest(loadTutor)
-  const { tutorPhotoUrl, setTutorPhotoUrl } = useOutletContext()
-  const profile = { ...tutors[0], ...(tutorResponse || {}) }
+  const { auth, tutorPhotoUrl, setTutorPhotoUrl } = useOutletContext()
+  const profile = {
+    name: auth?.name || '',
+    initials: '',
+    color: 'mint',
+    subject: '',
+    subjects: [],
+    goals: [],
+    experience: 0,
+    rating: 0,
+    reviews: 0,
+    price: 500,
+    duration: 60,
+    formats: ['Онлайн'],
+    level: '',
+    languages: [],
+    location: '',
+    nextSlot: '',
+    education: '',
+    description: '',
+    shortDescription: '',
+    schedule: [],
+    reviewsList: [],
+    isPublished: false,
+    ...(tutorResponse || {}),
+  }
   const slots = tutorResponse?.slots || []
   const [reviewReplies, setReviewReplies] = usePersistentState('tutor-review-replies', {})
   const [notice, setNotice] = useState('')
@@ -25,6 +49,8 @@ function TutorCabinetPage() {
   const [savingProfile, setSavingProfile] = useState(false)
   const tutor = profile
   const pendingCount = inbox.filter((request) => request.status === 'sent').length
+  const confirmedCount = inbox.filter((request) => request.status === 'confirmed').length
+  const completedCount = inbox.filter((request) => request.status === 'completed').length
   const notify = (message, type = 'success') => setNotice({ message, type })
 
   const updateRequest = async (id, status) => {
@@ -213,9 +239,10 @@ function TutorCabinetPage() {
             </>
           )}
           {activeTab === 'stats' && (
-            <><div className="cabinet-section-heading"><div><h2>Немного цифр</h2><p>Статистика за текущий месяц.</p></div><span className="cabinet-count">Ноябрь 2026</span></div>
-              <div className="tutor-stat-grid"><div><span>12</span><small>получено заявок</small><em>+3 за неделю</em></div><div><span>8</span><small>подтверждено</small><em>67% от заявок</em></div><div><span>6</span><small>занятий завершено</small><em>+2 за неделю</em></div></div>
-              <div className="stat-tip"><span>✦</span><div><strong>Ваши ученики ценят понятные объяснения</strong><p>Попросите оставить отзыв после завершённого занятия — он поможет другим выбрать вас.</p></div></div>
+            <><div className="cabinet-section-heading"><div><h2>Статистика</h2><p>Показатели рассчитаны по заявкам из базы данных.</p></div><span className="cabinet-count">За всё время</span></div>
+              {inboxLoading ? <p role="status">Загружаем статистику…</p>
+                : inboxError ? <div className="api-error" role="alert">{inboxError}<button type="button" onClick={reloadInbox}>Повторить</button></div>
+                  : <div className="tutor-stat-grid"><div><span>{inbox.length}</span><small>получено заявок</small></div><div><span>{confirmedCount}</span><small>подтверждено</small></div><div><span>{completedCount}</span><small>занятий завершено</small></div></div>}
             </>
           )}
         </section>
