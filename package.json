@@ -41,5 +41,18 @@
     "pg-mem": "^3.0.5",
     "vite": "^8.3.6",
     "wait-on": "^9.5.1"
-  }
+  },
+  "description": "Веб-платформа для подбора репетиторов. Клиент реализован на React и Vite, REST API — на Express, база данных — PostgreSQL.",
+  "main": "eslint.config.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/toadstoo/tutors.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/toadstoo/tutors/issues"
+  },
+  "homepage": "https://github.com/toadstoo/tutors#readme"
 }
